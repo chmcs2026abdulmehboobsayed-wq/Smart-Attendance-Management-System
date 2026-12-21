@@ -1,0 +1,355 @@
+/* SENTINEL — Reports & Export Center */
+
+.reports-page,
+.export-center-page,
+.class-analytics-page,
+.student-performance-page,
+.teacher-analytics-page {
+  width: 100%;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 24px;
+  color: var(--text-primary, #172033);
+}
+
+.reports-header,
+.export-header,
+.analytics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 26px;
+}
+
+.reports-header h1,
+.export-header h1,
+.analytics-header h1 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 750;
+  letter-spacing: -0.5px;
+}
+
+.reports-header p,
+.export-header p,
+.analytics-header p {
+  margin: 7px 0 0;
+  color: var(--text-secondary, #687386);
+  font-size: 14px;
+}
+
+.report-filters,
+.export-filters,
+.analytics-filters {
+  display: flex;
+  align-items: end;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 18px;
+  margin-bottom: 22px;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e6eaf0);
+  border-radius: 14px;
+}
+
+.report-filters label,
+.export-filters label,
+.analytics-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 150px;
+  color: var(--text-secondary, #687386);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.report-filters input,
+.report-filters select,
+.export-filters input,
+.export-filters select,
+.analytics-filters input,
+.analytics-filters select {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color, #dfe4ec);
+  border-radius: 9px;
+  background: var(--input-bg, #fff);
+  color: var(--text-primary, #172033);
+  outline: none;
+  font-size: 13px;
+}
+
+.report-filters input:focus,
+.report-filters select:focus,
+.export-filters input:focus,
+.export-filters select:focus,
+.analytics-filters input:focus,
+.analytics-filters select:focus {
+  border-color: var(--primary, #4f46e5);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+}
+
+.report-summary,
+.export-summary,
+.analytics-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.report-summary-card,
+.export-summary-card,
+.analytics-summary-card {
+  padding: 20px;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e6eaf0);
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(20, 30, 55, 0.035);
+}
+
+.report-summary-card span,
+.export-summary-card span,
+.analytics-summary-card span {
+  display: block;
+  color: var(--text-secondary, #687386);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.report-summary-card strong,
+.export-summary-card strong,
+.analytics-summary-card strong {
+  display: block;
+  margin-top: 10px;
+  font-size: 27px;
+  font-weight: 750;
+  color: var(--text-primary, #172033);
+}
+
+.report-table-container,
+.export-table-container,
+.analytics-table-container {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e6eaf0);
+  border-radius: 14px;
+}
+
+.report-table,
+.export-table,
+.analytics-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.report-table th,
+.export-table th,
+.analytics-table th {
+  padding: 15px 17px;
+  background: var(--table-header-bg, #f7f8fc);
+  color: var(--text-secondary, #687386);
+  text-align: left;
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  border-bottom: 1px solid var(--border-color, #e6eaf0);
+}
+
+.report-table td,
+.export-table td,
+.analytics-table td {
+  padding: 14px 17px;
+  color: var(--text-primary, #273247);
+  font-size: 13px;
+  border-bottom: 1px solid var(--border-color, #edf0f4);
+}
+
+.report-table tbody tr:hover,
+.export-table tbody tr:hover,
+.analytics-table tbody tr:hover {
+  background: var(--hover-bg, #f8f9fd);
+}
+
+.report-table tbody tr:last-child td,
+.export-table tbody tr:last-child td,
+.analytics-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.export-options,
+.export-format-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 16px;
+  margin: 22px 0;
+}
+
+.export-option,
+.export-format-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 19px;
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e6eaf0);
+  border-radius: 13px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.export-option:hover,
+.export-format-card:hover {
+  border-color: var(--primary, #4f46e5);
+  transform: translateY(-2px);
+}
+
+.export-option h3,
+.export-format-card h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.export-option p,
+.export-format-card p {
+  margin: 5px 0 0;
+  color: var(--text-secondary, #687386);
+  font-size: 12px;
+}
+
+.report-actions,
+.export-actions,
+.analytics-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.report-actions button,
+.export-actions button,
+.analytics-actions button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--primary, #4f46e5);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.report-actions button:hover,
+.export-actions button:hover,
+.analytics-actions button:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.report-actions button:disabled,
+.export-actions button:disabled,
+.analytics-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.report-empty,
+.export-empty,
+.analytics-empty {
+  padding: 45px 20px;
+  color: var(--text-secondary, #687386);
+  text-align: center;
+  font-size: 14px;
+}
+
+.report-pagination,
+.export-pagination,
+.analytics-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border-top: 1px solid var(--border-color, #e6eaf0);
+}
+
+.report-pagination button,
+.export-pagination button,
+.analytics-pagination button {
+  padding: 8px 14px;
+  border: 1px solid var(--border-color, #dfe4ec);
+  border-radius: 8px;
+  background: var(--card-bg, #fff);
+  color: var(--text-primary, #172033);
+  cursor: pointer;
+}
+
+.report-pagination button:disabled,
+.export-pagination button:disabled,
+.analytics-pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .reports-page,
+  .export-center-page,
+  .class-analytics-page,
+  .student-performance-page,
+  .teacher-analytics-page {
+    padding: 15px;
+  }
+
+  .reports-header h1,
+  .export-header h1,
+  .analytics-header h1 {
+    font-size: 22px;
+  }
+
+  .report-filters,
+  .export-filters,
+  .analytics-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .report-filters label,
+  .export-filters label,
+  .analytics-filters label {
+    width: 100%;
+  }
+
+  .report-filters input,
+  .report-filters select,
+  .export-filters input,
+  .export-filters select,
+  .analytics-filters input,
+  .analytics-filters select {
+    width: 100%;
+  }
+
+  .report-summary,
+  .export-summary,
+  .analytics-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .report-summary,
+  .export-summary,
+  .analytics-summary {
+    grid-template-columns: 1fr;
+  }
+}

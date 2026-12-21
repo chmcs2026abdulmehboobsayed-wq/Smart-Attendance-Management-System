@@ -1,0 +1,230 @@
+.student-performance-page {
+    padding: 26px;
+    color: var(--text-primary, #1e293b);
+}
+
+.student-performance-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 28px;
+}
+
+.student-performance-header span {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #64748b;
+}
+
+.student-performance-header h1 {
+    font-size: 28px;
+    margin: 7px 0;
+}
+
+.student-performance-header p {
+    color: #64748b;
+    margin: 0;
+}
+
+.student-performance-header button,
+.student-performance-error button {
+    border: none;
+    border-radius: 9px;
+    padding: 11px 18px;
+    background: #2563eb;
+    color: white;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.student-performance-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 28px;
+}
+
+.student-performance-card {
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 14px;
+    padding: 22px;
+}
+
+.student-performance-card span {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.student-performance-card h2 {
+    font-size: 28px;
+    margin: 12px 0 0;
+}
+
+.student-performance-card.warning h2 {
+    color: #dc2626;
+}
+
+.student-performance-card.success h2 {
+    color: #16a34a;
+}
+
+.student-performance-filter {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.student-performance-filter h2 {
+    margin: 0 0 6px;
+    font-size: 20px;
+}
+
+.student-performance-filter p {
+    color: #64748b;
+    margin: 0;
+}
+
+.student-performance-filter select {
+    min-width: 190px;
+    padding: 11px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: var(--card-bg, #ffffff);
+    color: inherit;
+}
+
+.student-performance-table-section {
+    background: var(--card-bg, #ffffff);
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.student-performance-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.student-performance-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 1050px;
+}
+
+.student-performance-table th,
+.student-performance-table td {
+    padding: 15px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color, #e2e8f0);
+    font-size: 13px;
+}
+
+.student-performance-table th {
+    background: var(--table-header-bg, #f8fafc);
+    color: #64748b;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.student-performance-table td strong,
+.student-performance-table td small {
+    display: block;
+}
+
+.student-performance-table td small {
+    color: #64748b;
+    margin-top: 5px;
+}
+
+.student-performance-percentage {
+    min-width: 95px;
+}
+
+.student-performance-progress {
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 10px;
+    margin-top: 7px;
+    overflow: hidden;
+}
+
+.student-performance-progress div {
+    height: 100%;
+    background: #2563eb;
+    border-radius: 10px;
+}
+
+.student-performance-badge {
+    display: inline-block;
+    padding: 6px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.student-performance-badge.excellent {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.student-performance-badge.good {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.student-performance-badge.average {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.student-performance-badge.needs-improvement {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.student-performance-badge.no-data {
+    background: #e2e8f0;
+    color: #475569;
+}
+
+.student-performance-loading,
+.student-performance-error {
+    padding: 35px;
+    text-align: center;
+}
+
+.student-performance-error {
+    color: #dc2626;
+}
+
+@media (max-width: 900px) {
+    .student-performance-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .student-performance-page {
+        padding: 16px;
+    }
+
+    .student-performance-header,
+    .student-performance-filter {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .student-performance-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .student-performance-filter select {
+        width: 100%;
+    }
+}

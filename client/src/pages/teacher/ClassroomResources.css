@@ -1,0 +1,28 @@
+.entity-card .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.entity-card .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.entity-card-button {
+    width: 100%;
+    margin-top: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+}
+
+.resource-type {
+    font-size: 12px;
+    padding: 5px 9px;
+    border-radius: 20px;
+    background: rgba(99, 102, 241, 0.1);
+}

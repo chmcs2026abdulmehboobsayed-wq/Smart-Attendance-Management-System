@@ -1,0 +1,18 @@
+@import "./sentinel-theme.css";
+@import "./dashboard-layout.css";
+
+@import "./admin-pages.css";
+@import "./teacher-pages.css";
+@import "./student-pages.css";
+
+@import "./auth-pages.css";
+@import "./analytics-pages.css";
+@import "./common-pages.css";
+
+@import "./notification-bell.css";
+@import "./notifications.css";
+
+@import "./attendance-calendar.css";
+@import "./prediction-timeline.css";
+@import "./report-export.css";
+@import "./remaining-pages.css";
