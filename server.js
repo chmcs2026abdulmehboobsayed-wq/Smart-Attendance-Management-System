@@ -9,6 +9,7 @@ const initializeSocket = require("./socket");
 
 const authRoutes = require("./routes/authRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const adminAnalyticsRoutes = require("./routes/adminAnalyticsRoutes");
 const teacherRoutes = require("./routes/teacherRoutes");
 const studentRoutes = require("./routes/studentRoutes");
 const attendanceRoutes = require("./routes/attendanceRoutes");
@@ -42,7 +43,6 @@ app.use(express.urlencoded({ extended: true }));
 
 // Socket.IO
 const io = initializeSocket(server);
-
 app.set("io", io);
 
 // API Home
@@ -65,6 +65,7 @@ app.get("/api/health", (req, res) => {
 // API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/admin/analytics", adminAnalyticsRoutes);
 app.use("/api/teacher", teacherRoutes);
 app.use("/api/student", studentRoutes);
 app.use("/api/attendance", attendanceRoutes);
@@ -88,6 +89,7 @@ const startServer = async () => {
         server.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);
             console.log("Socket.IO is ready!");
+            console.log("Notification API is ready!");
         });
 
     } catch (error) {

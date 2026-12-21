@@ -2,26 +2,43 @@ const express = require("express");
 
 const { protect } = require("../middleware/authMiddleware");
 const adminOnly = require("../middleware/adminMiddleware");
+const auditLogger = require("../middleware/auditLogger");
+
+const { getAuditLogs } = require("../controllers/auditController");
 
 const {
-    createTeacher,
-    createStudent,
-    getTeachers,
-    getStudents,
-    updateUser,
-    toggleUserStatus,
-    createClass,
-    getClasses,
-    createSubject,
-    getSubjects,
-    assignTeacher,
-    enrollStudent,
-    getEnrollments
+  createTeacher,
+  createStudent,
+  getTeachers,
+  getStudents,
+  updateUser,
+  toggleUserStatus,
+  createClass,
+  getClasses,
+  createSubject,
+  getSubjects,
+  assignTeacher,
+  enrollStudent,
+  getEnrollments,
 } = require("../controllers/adminController");
+
+const {
+  getRegistrationRequests,
+  approveRegistration,
+  rejectRegistration,
+} = require("../controllers/registrationApprovalController");
 
 const router = express.Router();
 
 router.use(protect, adminOnly);
+router.use(auditLogger);
+
+router.get("/audit-logs", getAuditLogs);
+
+// Student registration approvals
+router.get("/registration-requests", getRegistrationRequests);
+router.patch("/registration-requests/:id/approve", approveRegistration);
+router.patch("/registration-requests/:id/reject", rejectRegistration);
 
 // Teachers
 router.post("/teachers", createTeacher);

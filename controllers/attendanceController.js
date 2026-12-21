@@ -1,3 +1,5 @@
+const mongoose = require("mongoose");
+
 const AttendanceSession = require("../models/AttendanceSession");
 const AttendanceRecord = require("../models/AttendanceRecord");
 const Subject = require("../models/Subject");
@@ -32,25 +34,35 @@ const logVerification = async (
             message
         });
     } catch (error) {
-        console.error("Verification event logging failed:", error.message);
+        console.error(
+            "Verification event logging failed:",
+            error.message
+        );
     }
 };
 
-// START SESSION
+// ==========================================
+// START ATTENDANCE SESSION
+// ==========================================
+
 const startSession = async (req, res) => {
     try {
         const { subjectId, checkInIntervalMinutes } = req.body;
 
-        if (!subjectId) {
+        if (!subjectId || !mongoose.isValidObjectId(subjectId)) {
             return res.status(400).json({
                 success: false,
-                message: "Subject ID is required."
+                message: "Valid subject ID is required."
             });
         }
 
         const interval = Number(checkInIntervalMinutes || 15);
 
-        if (!Number.isInteger(interval) || interval < 5 || interval > 60) {
+        if (
+            !Number.isInteger(interval) ||
+            interval < 5 ||
+            interval > 60
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Check-in interval must be between 5 and 60 minutes."
@@ -71,14 +83,14 @@ const startSession = async (req, res) => {
 
         const assignment = await TeacherAssignment.findOne({
             teacherId: req.user._id,
-            subjectId,
+            subjectId: subject._id,
             classId: subject.classId,
             isActive: true
         });
 
         const legacyAssignment =
             subject.teacherId &&
-            subject.teacherId.toString() === req.user._id.toString();
+            String(subject.teacherId) === String(req.user._id);
 
         if (!assignment && !legacyAssignment) {
             return res.status(403).json({
@@ -99,8 +111,9 @@ const startSession = async (req, res) => {
             });
         }
 
+        // Prevent another active session for this subject and class.
         const existing = await AttendanceSession.findOne({
-            subjectId,
+            subjectId: subject._id,
             classId: subject.classId,
             status: "active"
         });
@@ -113,7 +126,7 @@ const startSession = async (req, res) => {
         }
 
         const session = await AttendanceSession.create({
-            subjectId,
+            subjectId: subject._id,
             classId: subject.classId,
             teacherId: req.user._id,
             checkInIntervalMinutes: interval
@@ -134,7 +147,7 @@ const startSession = async (req, res) => {
             checkInIntervalMinutes: interval
         };
 
-        enrollments.forEach(enrollment => {
+        enrollments.forEach((enrollment) => {
             emitToUser(
                 req,
                 enrollment.studentId,
@@ -143,31 +156,40 @@ const startSession = async (req, res) => {
             );
         });
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
             message: "Attendance session started successfully.",
             session
         });
 
     } catch (error) {
-        res.status(error.code === 11000 ? 409 : 500).json({
+        console.error("Start session error:", error);
+
+        return res.status(error.code === 11000 ? 409 : 500).json({
             success: false,
             message: error.code === 11000
                 ? "An attendance session already exists."
-                : error.message
+                : "Unable to start attendance session."
         });
     }
 };
 
+
+// ==========================================
 // MARK ATTENDANCE
+// ==========================================
+
 const markAttendance = async (req, res) => {
     try {
         const { sessionId } = req.body;
 
-        if (!sessionId) {
+        if (
+            !sessionId ||
+            !mongoose.isValidObjectId(sessionId)
+        ) {
             return res.status(400).json({
                 success: false,
-                message: "Session ID is required."
+                message: "Valid session ID is required."
             });
         }
 
@@ -221,48 +243,55 @@ const markAttendance = async (req, res) => {
             "Attendance marked successfully."
         );
 
-        const attendanceData = {
-            sessionId,
-            attendance: record,
-            student: {
-                _id: req.user._id,
-                name: req.user.name,
-                email: req.user.email
-            }
-        };
-
         emitToUser(
             req,
             session.teacherId,
             "attendance_marked",
-            attendanceData
+            {
+                sessionId,
+                attendance: record,
+                student: {
+                    _id: req.user._id,
+                    name: req.user.name,
+                    email: req.user.email
+                }
+            }
         );
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
             message: "Attendance marked successfully.",
             attendance: record
         });
 
     } catch (error) {
-        res.status(error.code === 11000 ? 409 : 500).json({
+        console.error("Mark attendance error:", error);
+
+        return res.status(error.code === 11000 ? 409 : 500).json({
             success: false,
             message: error.code === 11000
                 ? "Attendance has already been marked."
-                : error.message
+                : "Unable to mark attendance."
         });
     }
 };
 
-// PERIODIC CHECK-IN
+
+// ==========================================
+// PERIODIC STUDENT CHECK-IN
+// ==========================================
+
 const checkIn = async (req, res) => {
     try {
         const { sessionId } = req.body;
 
-        if (!sessionId) {
+        if (
+            !sessionId ||
+            !mongoose.isValidObjectId(sessionId)
+        ) {
             return res.status(400).json({
                 success: false,
-                message: "Session ID is required."
+                message: "Valid session ID is required."
             });
         }
 
@@ -328,30 +357,43 @@ const checkIn = async (req, res) => {
             });
         }
 
-        const alreadyCheckedIn = record.checkIns.some(
-            item => item.slot === currentSlot
+        // Atomic update prevents duplicate check-ins
+        // when multiple requests arrive simultaneously.
+        const updatedRecord = await AttendanceRecord.findOneAndUpdate(
+            {
+                _id: record._id,
+                sessionId,
+                studentId: req.user._id,
+                "checkIns.slot": { $ne: currentSlot }
+            },
+            {
+                $push: {
+                    checkIns: {
+                        slot: currentSlot,
+                        checkedInAt: now
+                    }
+                },
+                $inc: {
+                    totalCompletedCheckIns: 1
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
         );
 
-        if (alreadyCheckedIn) {
+        if (!updatedRecord) {
             return res.status(409).json({
                 success: false,
                 message: "You have already completed this check-in."
             });
         }
 
-        record.checkIns.push({
-            slot: currentSlot,
-            checkedInAt: now
-        });
-
-        record.totalCompletedCheckIns = record.checkIns.length;
-
-        await record.save();
-
         await logVerification(
             req.user._id,
             sessionId,
-            record._id,
+            updatedRecord._id,
             "check_in",
             "success",
             `Check-in completed for slot ${currentSlot}.`
@@ -366,31 +408,49 @@ const checkIn = async (req, res) => {
                 studentId: req.user._id,
                 studentName: req.user.name,
                 slot: currentSlot,
-                totalCompletedCheckIns: record.totalCompletedCheckIns
+                totalCompletedCheckIns:
+                    updatedRecord.totalCompletedCheckIns
             }
         );
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             message: "Check-in completed successfully.",
-            attendance: record
+            attendance: updatedRecord
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Check-in error:", error);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to complete check-in."
         });
     }
 };
 
-// LIVE ATTENDANCE
+
+// ==========================================
+// GET LIVE ATTENDANCE
+// ==========================================
+
 const getLiveAttendance = async (req, res) => {
     try {
+        const { sessionId } = req.params;
+
+        if (!mongoose.isValidObjectId(sessionId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid session ID."
+            });
+        }
+
         const session = await AttendanceSession.findOne({
-            _id: req.params.sessionId,
+            _id: sessionId,
             teacherId: req.user._id
-        }).populate("subjectId", "name code");
+        })
+            .populate("subjectId", "name code")
+            .populate("classId", "name section");
 
         if (!session) {
             return res.status(404).json({
@@ -402,50 +462,77 @@ const getLiveAttendance = async (req, res) => {
         const [records, totalStudents] = await Promise.all([
             AttendanceRecord.find({
                 sessionId: session._id
-            }).populate("studentId", "name email studentId"),
+            }).populate(
+                "studentId",
+                "name email studentId"
+            ),
 
             Enrollment.countDocuments({
-                classId: session.classId,
+                classId: session.classId._id,
                 status: "active"
             })
         ]);
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             session,
             summary: {
                 totalStudents,
                 marked: records.length,
-                notMarked: Math.max(0, totalStudents - records.length)
+                notMarked: Math.max(
+                    0,
+                    totalStudents - records.length
+                )
             },
             attendance: records
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Live attendance error:", error);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to load live attendance."
         });
     }
 };
 
-// END SESSION
+
+// ==========================================
+// END ATTENDANCE SESSION
+// ==========================================
+
 const endSession = async (req, res) => {
     try {
-        const session = await AttendanceSession.findOne({
-            _id: req.params.sessionId,
-            teacherId: req.user._id,
-            status: "active"
+        const { sessionId } = req.params;
+
+        if (!mongoose.isValidObjectId(sessionId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid session ID."
+            });
+        }
+
+        let session = await AttendanceSession.findOne({
+            _id: sessionId,
+            teacherId: req.user._id
         });
 
         if (!session) {
             return res.status(404).json({
                 success: false,
-                message: "Active session not found."
+                message: "Session not found."
             });
         }
 
-        const endTime = new Date();
+        // Preserve the original end time on retries.
+        if (session.status === "active") {
+            session.endTime = new Date();
+            session.status = "ended";
+            await session.save();
+        }
+
+        const endTime = session.endTime || new Date();
 
         const elapsedMinutes = Math.max(
             0,
@@ -461,17 +548,22 @@ const endSession = async (req, res) => {
             status: "active"
         }).select("studentId");
 
-        const records = await AttendanceRecord.find({
+        // Create absent records for students who never marked attendance.
+        const existingRecords = await AttendanceRecord.find({
             sessionId: session._id
-        });
+        }).select("studentId");
 
         const markedIds = new Set(
-            records.map(record => record.studentId.toString())
+            existingRecords.map(
+                (record) => String(record.studentId)
+            )
         );
 
         const missingRecords = enrollments
-            .filter(item => !markedIds.has(item.studentId.toString()))
-            .map(item => ({
+            .filter(
+                (item) => !markedIds.has(String(item.studentId))
+            )
+            .map((item) => ({
                 sessionId: session._id,
                 studentId: item.studentId,
                 status: "absent",
@@ -479,17 +571,32 @@ const endSession = async (req, res) => {
                 totalCompletedCheckIns: 0
             }));
 
-        if (missingRecords.length) {
-            await AttendanceRecord.insertMany(missingRecords, {
-                ordered: false
-            });
+        if (missingRecords.length > 0) {
+            try {
+                await AttendanceRecord.insertMany(
+                    missingRecords,
+                    { ordered: false }
+                );
+            } catch (insertError) {
+                // Ignore duplicate-key conflicts during retry.
+                if (insertError.code !== 11000 &&
+                    !insertError.writeErrors) {
+                    throw insertError;
+                }
+            }
         }
 
-        for (const record of records) {
+        // Recalculate all records. Pending disputes remain unchanged.
+        const allRecords = await AttendanceRecord.find({
+            sessionId: session._id
+        });
+
+        for (const record of allRecords) {
             record.totalExpectedCheckIns = expectedCheckIns;
             record.totalCompletedCheckIns = record.checkIns.length;
 
-            if (record.status !== "pending_review") {
+            if (record.status !== "pending_review" &&
+                record.status !== "absent") {
                 record.status =
                     record.totalCompletedCheckIns >= expectedCheckIns
                         ? "present"
@@ -499,14 +606,12 @@ const endSession = async (req, res) => {
             await record.save();
         }
 
-        session.endTime = endTime;
-        session.status = "ended";
-
-        await session.save();
-
         const finalRecords = await AttendanceRecord.find({
             sessionId: session._id
-        }).populate("studentId", "name email studentId");
+        }).populate(
+            "studentId",
+            "name email studentId"
+        );
 
         const endData = {
             sessionId: session._id,
@@ -515,7 +620,7 @@ const endSession = async (req, res) => {
             message: "Attendance session has ended."
         };
 
-        enrollments.forEach(enrollment => {
+        enrollments.forEach((enrollment) => {
             emitToUser(
                 req,
                 enrollment.studentId,
@@ -531,7 +636,7 @@ const endSession = async (req, res) => {
             endData
         );
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             message: "Attendance session ended successfully.",
             session,
@@ -539,14 +644,20 @@ const endSession = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("End session error:", error);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to finalize attendance session."
         });
     }
 };
 
-// MY ATTENDANCE
+
+// ==========================================
+// STUDENT ATTENDANCE HISTORY
+// ==========================================
+
 const getMyAttendance = async (req, res) => {
     try {
         const records = await AttendanceRecord.find({
@@ -555,25 +666,34 @@ const getMyAttendance = async (req, res) => {
             .populate({
                 path: "sessionId",
                 populate: [
-                    { path: "subjectId", select: "name code" },
-                    { path: "classId", select: "name section" }
+                    {
+                        path: "subjectId",
+                        select: "name code"
+                    },
+                    {
+                        path: "classId",
+                        select: "name section"
+                    }
                 ]
             })
             .sort({ createdAt: -1 });
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             count: records.length,
             attendance: records
         });
 
     } catch (error) {
-        res.status(500).json({
+        console.error("Student attendance error:", error);
+
+        return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to load attendance history."
         });
     }
 };
+
 
 module.exports = {
     startSession,

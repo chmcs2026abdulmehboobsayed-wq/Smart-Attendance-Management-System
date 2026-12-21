@@ -37,45 +37,41 @@ const getOverview = async (req, res) => {
             sessionFilter.teacherId = req.user._id;
         }
 
-        const sessions = await AttendanceSession.find(sessionFilter);
+        const sessions = await AttendanceSession.find(sessionFilter)
+            .select("_id");
 
-        const sessionIds = sessions.map(session => session._id);
+        const sessionIds = sessions.map(item => item._id);
 
         const records = await AttendanceRecord.find({
             sessionId: { $in: sessionIds }
-        });
+        }).select("status");
 
-        const totalSessions = sessions.length;
+        const count = (status) =>
+            records.filter(item => item.status === status).length;
+
+        const present = count("present");
+        const late = count("late");
+        const partial = count("partial");
+        const absent = count("absent");
+        const pendingReview = count("pending_review");
+
         const totalRecords = records.length;
-
-        const present = records.filter(
-            record => record.status === "present"
-        ).length;
-
-        const partial = records.filter(
-            record => record.status === "partial"
-        ).length;
-
-        const absent = records.filter(
-            record => record.status === "absent"
-        ).length;
-
-        const pendingReview = records.filter(
-            record => record.status === "pending_review"
-        ).length;
 
         const attendanceRate = totalRecords
             ? Number(
-                ((present + partial) / totalRecords * 100).toFixed(2)
+                (
+                    ((present + late + partial) / totalRecords) * 100
+                ).toFixed(2)
             )
             : 0;
 
         return res.status(200).json({
             success: true,
             overview: {
-                totalSessions,
+                totalSessions: sessions.length,
                 totalRecords,
                 present,
+                late,
                 partial,
                 absent,
                 pendingReview,
@@ -84,28 +80,66 @@ const getOverview = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Report overview error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to load report overview."
         });
     }
 };
 
 
-// ATTENDANCE REPORT
+// ADVANCED ATTENDANCE REPORT
 const getAttendanceReport = async (req, res) => {
     try {
-        const { subjectId, startDate, endDate } = req.query;
+        const {
+            subjectId,
+            classId,
+            startDate,
+            endDate,
+            status
+        } = req.query;
 
         const sessionFilter = {};
 
-        if (subjectId && !mongoose.Types.ObjectId.isValid(subjectId)) {
+        // Validate IDs
+        if (
+            subjectId &&
+            !mongoose.Types.ObjectId.isValid(subjectId)
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid subject ID."
             });
         }
 
+        if (
+            classId &&
+            !mongoose.Types.ObjectId.isValid(classId)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid class ID."
+            });
+        }
+
+        const allowedStatuses = [
+            "present",
+            "late",
+            "partial",
+            "absent",
+            "pending_review"
+        ];
+
+        if (status && !allowedStatuses.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid attendance status."
+            });
+        }
+
+        // Teacher access restriction
         if (req.user.role === "teacher") {
             sessionFilter.teacherId = req.user._id;
 
@@ -113,9 +147,7 @@ const getAttendanceReport = async (req, res) => {
                 await getTeacherSubjectIds(req.user._id);
 
             if (subjectId) {
-                const allowed = assignedSubjectIds.some(
-                    id => id === subjectId
-                );
+                const allowed = assignedSubjectIds.includes(subjectId);
 
                 if (!allowed) {
                     return res.status(403).json({
@@ -143,11 +175,16 @@ const getAttendanceReport = async (req, res) => {
             sessionFilter.subjectId = subjectId;
         }
 
+        if (classId) {
+            sessionFilter.classId = classId;
+        }
+
+        // Date filtering
         if (startDate || endDate) {
             sessionFilter.startTime = {};
 
             if (startDate) {
-                const start = new Date(startDate);
+                const start = new Date(`${startDate}T00:00:00`);
 
                 if (Number.isNaN(start.getTime())) {
                     return res.status(400).json({
@@ -160,7 +197,7 @@ const getAttendanceReport = async (req, res) => {
             }
 
             if (endDate) {
-                const end = new Date(endDate);
+                const end = new Date(`${endDate}T23:59:59.999`);
 
                 if (Number.isNaN(end.getTime())) {
                     return res.status(400).json({
@@ -169,15 +206,14 @@ const getAttendanceReport = async (req, res) => {
                     });
                 }
 
-                end.setHours(23, 59, 59, 999);
-
                 sessionFilter.startTime.$lte = end;
             }
 
             if (
                 startDate &&
                 endDate &&
-                new Date(startDate) > new Date(endDate)
+                new Date(`${startDate}T00:00:00`) >
+                new Date(`${endDate}T23:59:59.999`)
             ) {
                 return res.status(400).json({
                     success: false,
@@ -189,27 +225,70 @@ const getAttendanceReport = async (req, res) => {
         const sessions = await AttendanceSession.find(sessionFilter)
             .populate("subjectId", "name code")
             .populate("classId", "name section")
-            .sort({ startTime: -1 });
+            .populate("teacherId", "name email")
+            .sort({ startTime: -1 })
+            .lean();
 
-        const sessionIds = sessions.map(session => session._id);
+        const sessionIds = sessions.map(item => item._id);
 
-        const records = await AttendanceRecord.find({
+        const recordFilter = {
             sessionId: { $in: sessionIds }
-        })
-            .populate("studentId", "name email studentId");
+        };
+
+        if (status) {
+            recordFilter.status = status;
+        }
+
+        const records = await AttendanceRecord.find(recordFilter)
+            .populate("studentId", "name email studentId")
+            .sort({ createdAt: -1 })
+            .lean();
+
+        const count = (value) =>
+            records.filter(item => item.status === value).length;
+
+        const present = count("present");
+        const late = count("late");
+        const partial = count("partial");
+        const absent = count("absent");
+        const pendingReview = count("pending_review");
+
+        const totalRecords = records.length;
+
+        const attendanceRate = totalRecords
+            ? Number(
+                (
+                    ((present + late + partial) / totalRecords) * 100
+                ).toFixed(2)
+            )
+            : 0;
 
         return res.status(200).json({
             success: true,
+
+            summary: {
+                totalSessions: sessions.length,
+                totalRecords,
+                present,
+                late,
+                partial,
+                absent,
+                pendingReview,
+                attendanceRate
+            },
+
             totalSessions: sessions.length,
-            totalRecords: records.length,
+            totalRecords,
             sessions,
             records
         });
 
     } catch (error) {
+        console.error("Attendance report error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to generate attendance report."
         });
     }
 };
@@ -220,7 +299,6 @@ const getClassReport = async (req, res) => {
     try {
         const { classId } = req.params;
 
-        // Invalid Class ID validation
         if (!mongoose.Types.ObjectId.isValid(classId)) {
             return res.status(400).json({
                 success: false,
@@ -244,7 +322,7 @@ const getClassReport = async (req, res) => {
 
         const subjects = await Subject.find(subjectFilter);
 
-        const subjectIds = subjects.map(subject => subject._id);
+        const subjectIds = subjects.map(item => item._id);
 
         const sessionFilter = {
             classId,
@@ -257,7 +335,7 @@ const getClassReport = async (req, res) => {
 
         const sessions = await AttendanceSession.find(sessionFilter);
 
-        const sessionIds = sessions.map(session => session._id);
+        const sessionIds = sessions.map(item => item._id);
 
         const records = await AttendanceRecord.find({
             sessionId: { $in: sessionIds }
@@ -270,7 +348,7 @@ const getClassReport = async (req, res) => {
             );
 
             const subjectSessionIds = subjectSessions.map(
-                session => String(session._id)
+                item => String(item._id)
             );
 
             const subjectRecords = records.filter(
@@ -280,23 +358,18 @@ const getClassReport = async (req, res) => {
                     )
             );
 
+            const count = (status) =>
+                subjectRecords.filter(
+                    record => record.status === status
+                ).length;
+
+            const present = count("present");
+            const late = count("late");
+            const partial = count("partial");
+            const absent = count("absent");
+            const pendingReview = count("pending_review");
+
             const total = subjectRecords.length;
-
-            const present = subjectRecords.filter(
-                record => record.status === "present"
-            ).length;
-
-            const partial = subjectRecords.filter(
-                record => record.status === "partial"
-            ).length;
-
-            const absent = subjectRecords.filter(
-                record => record.status === "absent"
-            ).length;
-
-            const pendingReview = subjectRecords.filter(
-                record => record.status === "pending_review"
-            ).length;
 
             return {
                 subject: subject.name,
@@ -304,12 +377,16 @@ const getClassReport = async (req, res) => {
                 totalSessions: subjectSessions.length,
                 totalRecords: total,
                 present,
+                late,
                 partial,
                 absent,
                 pendingReview,
+
                 attendanceRate: total
                     ? Number(
-                        ((present + partial) / total * 100).toFixed(2)
+                        (
+                            ((present + late + partial) / total) * 100
+                        ).toFixed(2)
                     )
                     : 0
             };
@@ -322,9 +399,11 @@ const getClassReport = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Class report error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to generate class report."
         });
     }
 };

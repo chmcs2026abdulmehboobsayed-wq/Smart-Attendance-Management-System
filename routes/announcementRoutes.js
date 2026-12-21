@@ -8,6 +8,7 @@ const {
 const {
     createAnnouncement,
     getAnnouncements,
+    updateAnnouncement,
     deleteAnnouncement
 } = require("../controllers/announcementController");
 
@@ -21,6 +22,12 @@ router.post(
     "/",
     authorize("teacher", "admin"),
     createAnnouncement
+);
+
+router.patch(
+    "/:id",
+    authorize("teacher", "admin"),
+    updateAnnouncement
 );
 
 router.delete(

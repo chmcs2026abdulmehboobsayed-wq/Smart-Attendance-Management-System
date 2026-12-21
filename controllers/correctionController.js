@@ -1,8 +1,11 @@
 const AttendanceDispute = require("../models/AttendanceDispute");
 const AttendanceRecord = require("../models/AttendanceRecord");
 const AttendanceSession = require("../models/AttendanceSession");
+const Subject = require("../models/Subject");
 const AuditLog = require("../models/AuditLog");
+const sendNotification = require("../utils/notificationService");
 
+// STUDENT: CREATE DISPUTE
 const createDispute = async (req, res) => {
     try {
         const { attendanceRecordId, requestedStatus, reason } = req.body;
@@ -17,32 +20,39 @@ const createDispute = async (req, res) => {
         if (!["present", "partial", "absent"].includes(requestedStatus)) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid requested attendance status."
+                message: "Invalid requested status."
             });
         }
 
-        const attendanceRecord = await AttendanceRecord.findOne({
+        if (typeof reason !== "string" || !reason.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid reason."
+            });
+        }
+
+        const record = await AttendanceRecord.findOne({
             _id: attendanceRecordId,
             studentId: req.user._id
         });
 
-        if (!attendanceRecord) {
+        if (!record) {
             return res.status(404).json({
                 success: false,
                 message: "Attendance record not found."
             });
         }
 
-        const existingDispute = await AttendanceDispute.findOne({
+        const existing = await AttendanceDispute.findOne({
             attendanceRecordId,
             studentId: req.user._id,
             status: "pending"
         });
 
-        if (existingDispute) {
+        if (existing) {
             return res.status(409).json({
                 success: false,
-                message: "A pending correction request already exists."
+                message: "A dispute is already pending."
             });
         }
 
@@ -56,17 +66,14 @@ const createDispute = async (req, res) => {
         await AuditLog.create({
             performedBy: req.user._id,
             action: "ATTENDANCE_DISPUTE_CREATED",
-            targetType: "AttendanceDispute",
-            targetId: dispute._id,
-            details: JSON.stringify({
-                attendanceRecordId,
-                requestedStatus
-            })
+            targetType: "AttendanceRecord",
+            targetId: record._id,
+            details: "Student submitted an attendance dispute."
         });
 
         return res.status(201).json({
             success: true,
-            message: "Correction request submitted successfully.",
+            message: "Dispute submitted successfully.",
             dispute
         });
 
@@ -79,13 +86,14 @@ const createDispute = async (req, res) => {
 };
 
 
+// STUDENT: MY DISPUTES
 const getMyDisputes = async (req, res) => {
     try {
         const disputes = await AttendanceDispute.find({
             studentId: req.user._id
         })
             .populate("attendanceRecordId")
-            .populate("reviewedBy", "name email")
+            .populate("reviewedBy", "name role")
             .sort({ createdAt: -1 });
 
         return res.status(200).json({
@@ -103,51 +111,49 @@ const getMyDisputes = async (req, res) => {
 };
 
 
+// TEACHER / ADMIN: GET DISPUTES
 const getDisputes = async (req, res) => {
     try {
-        let disputes;
+        let filter = {};
 
-        if (req.user.role === "admin") {
-            disputes = await AttendanceDispute.find()
-                .populate("studentId", "name email studentId")
-                .populate({
-                    path: "attendanceRecordId",
-                    populate: {
-                        path: "sessionId",
-                        populate: {
-                            path: "subjectId",
-                            select: "name code"
-                        }
-                    }
-                })
-                .sort({ createdAt: -1 });
-
-        } else if (req.user.role === "teacher") {
-            const sessions = await AttendanceSession.find({
+        if (req.user.role === "teacher") {
+            const subjects = await Subject.find({
                 teacherId: req.user._id
             }).select("_id");
 
-            const sessionIds = sessions.map(session => session._id);
+            const subjectIds = subjects.map(item => item._id);
+
+            const sessions = await AttendanceSession.find({
+                subjectId: { $in: subjectIds }
+            }).select("_id");
+
+            const sessionIds = sessions.map(item => item._id);
 
             const records = await AttendanceRecord.find({
                 sessionId: { $in: sessionIds }
             }).select("_id");
 
-            const recordIds = records.map(record => record._id);
-
-            disputes = await AttendanceDispute.find({
-                attendanceRecordId: { $in: recordIds }
-            })
-                .populate("studentId", "name email studentId")
-                .populate("attendanceRecordId")
-                .sort({ createdAt: -1 });
-
-        } else {
-            return res.status(403).json({
-                success: false,
-                message: "Access denied."
-            });
+            filter.attendanceRecordId = {
+                $in: records.map(item => item._id)
+            };
         }
+
+        if (req.query.status) {
+            if (!["pending", "approved", "rejected"].includes(req.query.status)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid dispute status."
+                });
+            }
+
+            filter.status = req.query.status;
+        }
+
+        const disputes = await AttendanceDispute.find(filter)
+            .populate("studentId", "name email studentId")
+            .populate("attendanceRecordId")
+            .populate("reviewedBy", "name")
+            .sort({ createdAt: -1 });
 
         return res.status(200).json({
             success: true,
@@ -164,10 +170,11 @@ const getDisputes = async (req, res) => {
 };
 
 
+// TEACHER / ADMIN: REVIEW DISPUTE
 const reviewDispute = async (req, res) => {
     try {
-        const { decision, reviewerNote } = req.body;
         const { disputeId } = req.params;
+        const { decision, reviewerNote } = req.body;
 
         if (!["approved", "rejected"].includes(decision)) {
             return res.status(400).json({
@@ -176,36 +183,44 @@ const reviewDispute = async (req, res) => {
             });
         }
 
+        if (
+            reviewerNote !== undefined &&
+            (typeof reviewerNote !== "string" || reviewerNote.length > 500)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid reviewer note."
+            });
+        }
+
         const dispute = await AttendanceDispute.findById(disputeId);
 
         if (!dispute) {
             return res.status(404).json({
                 success: false,
-                message: "Correction request not found."
+                message: "Dispute not found."
             });
         }
 
         if (dispute.status !== "pending") {
-            return res.status(400).json({
+            return res.status(409).json({
                 success: false,
-                message: "This request has already been reviewed."
+                message: "Dispute has already been reviewed."
             });
         }
 
-        const attendanceRecord = await AttendanceRecord.findById(
+        const record = await AttendanceRecord.findById(
             dispute.attendanceRecordId
         );
 
-        if (!attendanceRecord) {
+        if (!record) {
             return res.status(404).json({
                 success: false,
                 message: "Attendance record not found."
             });
         }
 
-        const session = await AttendanceSession.findById(
-            attendanceRecord.sessionId
-        );
+        const session = await AttendanceSession.findById(record.sessionId);
 
         if (!session) {
             return res.status(404).json({
@@ -220,13 +235,13 @@ const reviewDispute = async (req, res) => {
         ) {
             return res.status(403).json({
                 success: false,
-                message: "You cannot review this correction request."
+                message: "You cannot review this dispute."
             });
         }
 
         if (decision === "approved") {
-            attendanceRecord.status = dispute.requestedStatus;
-            await attendanceRecord.save();
+            record.status = dispute.requestedStatus;
+            await record.save();
         }
 
         dispute.status = decision;
@@ -239,21 +254,44 @@ const reviewDispute = async (req, res) => {
         await AuditLog.create({
             performedBy: req.user._id,
             action: `ATTENDANCE_DISPUTE_${decision.toUpperCase()}`,
-            targetType: "AttendanceDispute",
-            targetId: dispute._id,
-            details: JSON.stringify({
-                studentId: dispute.studentId,
-                attendanceRecordId: dispute.attendanceRecordId,
-                decision,
-                reviewerNote: reviewerNote || ""
-            })
+            targetType: "AttendanceRecord",
+            targetId: record._id,
+            details: reviewerNote || `Dispute ${decision}.`
         });
+
+        // Send notification to the student
+        try {
+            const io = req.app.get("io");
+
+            const title = decision === "approved"
+                ? "Attendance Correction Approved"
+                : "Attendance Correction Rejected";
+
+            const message = decision === "approved"
+                ? `Your attendance correction request has been approved. Your attendance status is now ${dispute.requestedStatus}.`
+                : `Your attendance correction request has been rejected.${reviewerNote ? ` Note: ${reviewerNote}` : ""}`;
+
+            if (io) {
+                await sendNotification(
+                    io,
+                    dispute.studentId,
+                    title,
+                    message,
+                    "correction",
+                    dispute._id
+                );
+            }
+        } catch (notificationError) {
+            console.error(
+                "Correction notification error:",
+                notificationError.message
+            );
+        }
 
         return res.status(200).json({
             success: true,
-            message: `Correction request ${decision} successfully.`,
-            dispute,
-            updatedAttendance: attendanceRecord
+            message: `Dispute ${decision} successfully.`,
+            dispute
         });
 
     } catch (error) {
@@ -265,6 +303,7 @@ const reviewDispute = async (req, res) => {
 };
 
 
+// ADMIN: AUDIT HISTORY
 const getAuditHistory = async (req, res) => {
     try {
         const logs = await AuditLog.find()
