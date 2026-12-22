@@ -1,50 +1,43 @@
 import axios from "axios";
 
 const API = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+  baseURL: "/api",
+  timeout: 30000,
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 20000,
 });
 
-export const getStoredToken = () => {
-  return (
-    localStorage.getItem("token") ||
-    localStorage.getItem("adminToken") ||
-    localStorage.getItem("accessToken") ||
-    sessionStorage.getItem("token") ||
-    sessionStorage.getItem("adminToken") ||
-    sessionStorage.getItem("accessToken")
-  );
-};
+export const getStoredToken = () =>
+  localStorage.getItem("token") ||
+  localStorage.getItem("adminToken") ||
+  localStorage.getItem("accessToken") ||
+  sessionStorage.getItem("token") ||
+  sessionStorage.getItem("adminToken") ||
+  sessionStorage.getItem("accessToken");
 
-API.interceptors.request.use(
-  (config) => {
-    const token = getStoredToken();
+API.interceptors.request.use((config) => {
+  const token = getStoredToken();
 
-    config.headers = config.headers || {};
+  config.headers = config.headers || {};
 
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    } else {
-      delete config.headers.Authorization;
-    }
-
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
-API.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      console.warn("Authentication required or session expired.");
-    }
-
-    return Promise.reject(error);
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  } else {
+    delete config.headers.Authorization;
   }
-);
+
+  // FormData must use the browser-generated multipart boundary.
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+    if (typeof config.headers.delete === "function") {
+      config.headers.delete("Content-Type");
+    } else {
+      delete config.headers["Content-Type"];
+      delete config.headers["content-type"];
+    }
+  }
+
+  return config;
+});
 
 export default API;

@@ -28,23 +28,15 @@ export default function MyAttendance() {
         try {
             setLoading(true);
 
-            const response = await API.get(
-                "/attendance/my-summary"
-            );
+            const response = await API.get("/attendance/my-summary");
 
             setSummary(response.data?.summary || null);
-            setSubjectBreakdown(
-                response.data?.subjectBreakdown || []
-            );
-            setShortageAlerts(
-                response.data?.shortageAlerts || []
-            );
-            setAttendance(
-                response.data?.attendance || []
-            );
+            setSubjectBreakdown(response.data?.subjectBreakdown || []);
+            setShortageAlerts(response.data?.shortageAlerts || []);
+            setAttendance(response.data?.attendance || []);
 
             setRequiredAttendance(
-                response.data?.requiredAttendance || 75
+                response.data?.requiredAttendance ?? 75
             );
 
         } catch (error) {
@@ -61,8 +53,7 @@ export default function MyAttendance() {
         loadAttendance();
     }, [loadAttendance]);
 
-    const percentage =
-        summary?.attendancePercentage || 0;
+    const percentage = summary?.attendancePercentage ?? 0;
 
     const getStatusClass = status => {
         switch (status) {
@@ -74,6 +65,8 @@ export default function MyAttendance() {
                 return "pending";
             case "absent":
                 return "inactive";
+            case "pending_review":
+                return "pending";
             default:
                 return "pending";
         }
@@ -100,6 +93,9 @@ export default function MyAttendance() {
             ? "—"
             : parsed.toLocaleString();
     };
+
+    const getProgress = value =>
+        Math.min(100, Math.max(0, Number(value) || 0));
 
     return (
         <div className="page-container">
@@ -129,7 +125,7 @@ export default function MyAttendance() {
                 </button>
             </div>
 
-            {/* SHORTAGE ALERT */}
+            {/* SHORTAGE ALERTS */}
 
             <div className="content-card shortage-alert-card">
 
@@ -168,8 +164,7 @@ export default function MyAttendance() {
 
                             <p>
                                 All subjects with completed sessions
-                                are currently at or above{" "}
-                                {requiredAttendance}%.
+                                are currently at or above {requiredAttendance}%.
                             </p>
                         </div>
                     </div>
@@ -198,13 +193,11 @@ export default function MyAttendance() {
                                         </strong>
 
                                         <span>
-                                            {subject.attendancePercentage}%
+                                            {subject.percentage}%
                                         </span>
                                     </div>
 
-                                    <p>
-                                        {subject.message}
-                                    </p>
+                                    <p>{subject.message}</p>
 
                                     <div className="shortage-alert-extra">
                                         Attend the next{" "}
@@ -220,9 +213,9 @@ export default function MyAttendance() {
                                         <div
                                             className="subject-progress-fill"
                                             style={{
-                                                width: `${subject.attendancePercentage}%`,
+                                                width: `${getProgress(subject.percentage)}%`,
                                                 background: getPercentageColor(
-                                                    subject.attendancePercentage
+                                                    subject.percentage
                                                 )
                                             }}
                                         />
@@ -241,7 +234,7 @@ export default function MyAttendance() {
                 )}
             </div>
 
-            {/* OVERALL PERCENTAGE */}
+            {/* OVERALL ATTENDANCE */}
 
             <div className="content-card attendance-percentage-card">
 
@@ -264,7 +257,7 @@ export default function MyAttendance() {
                         style={{
                             background: `conic-gradient(
                                 ${getPercentageColor(percentage)}
-                                ${percentage * 3.6}deg,
+                                ${getProgress(percentage) * 3.6}deg,
                                 #e2e8f0 0deg
                             )`
                         }}
@@ -418,7 +411,7 @@ export default function MyAttendance() {
                                     </div>
 
                                     <strong>
-                                        {subject.attendancePercentage}%
+                                        {subject.percentage}%
                                     </strong>
 
                                 </div>
@@ -427,9 +420,9 @@ export default function MyAttendance() {
                                     <div
                                         className="subject-progress-fill"
                                         style={{
-                                            width: `${subject.attendancePercentage}%`,
+                                            width: `${getProgress(subject.percentage)}%`,
                                             background: getPercentageColor(
-                                                subject.attendancePercentage
+                                                subject.percentage
                                             )
                                         }}
                                     />
@@ -437,7 +430,7 @@ export default function MyAttendance() {
 
                                 <small>
                                     {subject.attended} attended out of{" "}
-                                    {subject.totalSessions} sessions
+                                    {subject.total} sessions
                                 </small>
 
                             </div>
@@ -468,7 +461,6 @@ export default function MyAttendance() {
                 ) : attendance.length === 0 ? (
                     <div className="empty-state">
                         <CalendarCheck size={35} />
-
                         <h3>No attendance records</h3>
                     </div>
                 ) : (

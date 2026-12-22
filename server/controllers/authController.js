@@ -90,6 +90,7 @@ const login = async (req, res) => {
 
     user.failedLoginAttempts = 0;
     user.lockUntil = null;
+
     await user.save();
 
     const token = generateToken(user._id);
@@ -98,6 +99,7 @@ const login = async (req, res) => {
       success: true,
       message: "Login successful.",
       token,
+
       user: {
         id: user._id,
         name: user.name,
@@ -105,6 +107,8 @@ const login = async (req, res) => {
         role: user.role,
         studentId: user.studentId,
         employeeId: user.employeeId,
+        academicYear: user.academicYear,
+        department: user.department,
         profileImage: user.profileImage,
       },
     });
@@ -121,6 +125,7 @@ const login = async (req, res) => {
 const getMe = async (req, res) => {
   return res.status(200).json({
     success: true,
+
     user: {
       id: req.user._id,
       name: req.user.name,
@@ -128,6 +133,8 @@ const getMe = async (req, res) => {
       role: req.user.role,
       studentId: req.user.studentId,
       employeeId: req.user.employeeId,
+      academicYear: req.user.academicYear,
+      department: req.user.department,
       profileImage: req.user.profileImage,
     },
   });

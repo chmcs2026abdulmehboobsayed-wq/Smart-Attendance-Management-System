@@ -7,25 +7,29 @@ const auditLogger = require("../middleware/auditLogger");
 const { getAuditLogs } = require("../controllers/auditController");
 
 const {
-  createTeacher,
-  createStudent,
-  getTeachers,
-  getStudents,
-  updateUser,
-  toggleUserStatus,
-  createClass,
-  getClasses,
-  createSubject,
-  getSubjects,
-  assignTeacher,
-  enrollStudent,
-  getEnrollments,
+    createTeacher,
+    createStudent,
+    getTeachers,
+    getStudents,
+    updateUser,
+    toggleUserStatus,
+    createClass,
+    getClasses,
+    updateClass,
+    toggleClassStatus,
+    createSubject,
+    getSubjects,
+    updateSubject,
+    toggleSubjectStatus,
+    assignTeacher,
+    enrollStudent,
+    getEnrollments
 } = require("../controllers/adminController");
 
 const {
-  getRegistrationRequests,
-  approveRegistration,
-  rejectRegistration,
+    getRegistrationRequests,
+    approveRegistration,
+    rejectRegistration
 } = require("../controllers/registrationApprovalController");
 
 const router = express.Router();
@@ -35,7 +39,7 @@ router.use(auditLogger);
 
 router.get("/audit-logs", getAuditLogs);
 
-// Student registration approvals
+// Registration approvals
 router.get("/registration-requests", getRegistrationRequests);
 router.patch("/registration-requests/:id/approve", approveRegistration);
 router.patch("/registration-requests/:id/reject", rejectRegistration);
@@ -55,10 +59,14 @@ router.patch("/users/:id/status", toggleUserStatus);
 // Classes
 router.post("/classes", createClass);
 router.get("/classes", getClasses);
+router.put("/classes/:id", updateClass);
+router.patch("/classes/:id/status", toggleClassStatus);
 
 // Subjects
 router.post("/subjects", createSubject);
 router.get("/subjects", getSubjects);
+router.put("/subjects/:id", updateSubject);
+router.patch("/subjects/:id/status", toggleSubjectStatus);
 router.patch("/subjects/:subjectId/assign-teacher", assignTeacher);
 
 // Enrollments

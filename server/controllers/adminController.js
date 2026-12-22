@@ -1,9 +1,23 @@
+const crypto = require("crypto");
+const mongoose = require("mongoose");
+
 const User = require("../models/User");
 const Class = require("../models/Class");
 const Subject = require("../models/Subject");
 const Enrollment = require("../models/Enrollment");
 const TeacherAssignment = require("../models/TeacherAssignment");
 
+const generateUniqueId = async (field, prefix) => {
+    for (let attempt = 0; attempt < 10; attempt++) {
+        const value = `${prefix}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+
+        const exists = await User.findOne({ [field]: value });
+
+        if (!exists) return value;
+    }
+
+    throw new Error("Unable to generate unique ID.");
+};
 
 // CREATE TEACHER
 const createTeacher = async (req, res) => {
@@ -12,12 +26,11 @@ const createTeacher = async (req, res) => {
 
         name = name?.trim();
         email = email?.trim().toLowerCase();
-        employeeId = employeeId?.trim();
 
-        if (!name || !email || !password || !employeeId) {
+        if (!name || !email || !password) {
             return res.status(400).json({
                 success: false,
-                message: "All teacher details are required."
+                message: "Name, email and password are required."
             });
         }
 
@@ -28,17 +41,27 @@ const createTeacher = async (req, res) => {
             });
         }
 
-        const existing = await User.findOne({
-            $or: [
-                { email },
-                { employeeId, role: "teacher" }
-            ]
-        });
+        const existingEmail = await User.findOne({ email });
 
-        if (existing) {
+        if (existingEmail) {
             return res.status(409).json({
                 success: false,
-                message: "Email or employee ID already exists."
+                message: "Email already exists."
+            });
+        }
+
+        employeeId = employeeId?.trim() ||
+            await generateUniqueId("employeeId", "TCH");
+
+        const existingId = await User.findOne({
+            employeeId,
+            role: "teacher"
+        });
+
+        if (existingId) {
+            return res.status(409).json({
+                success: false,
+                message: "Employee ID already exists."
             });
         }
 
@@ -53,38 +76,56 @@ const createTeacher = async (req, res) => {
         return res.status(201).json({
             success: true,
             message: "Teacher created successfully.",
-            teacher: {
-                id: teacher._id,
-                name: teacher.name,
-                email: teacher.email,
-                employeeId: teacher.employeeId
-            }
+            teacher
         });
 
     } catch (error) {
         return res.status(error.code === 11000 ? 409 : 500).json({
             success: false,
             message: error.code === 11000
-                ? "Email or employee ID already exists."
+                ? "Email or Employee ID already exists."
                 : error.message
         });
     }
 };
 
-
 // CREATE STUDENT
 const createStudent = async (req, res) => {
     try {
-        let { name, email, password, studentId } = req.body;
+        let {
+            name,
+            email,
+            password,
+            studentId,
+            academicYear,
+            department
+        } = req.body;
 
         name = name?.trim();
         email = email?.trim().toLowerCase();
         studentId = studentId?.trim();
+        department = department?.trim();
 
-        if (!name || !email || !password || !studentId) {
+        const allowedYears = ["FY", "SY", "TY", "FINAL"];
+
+        if (
+            !name ||
+            !email ||
+            !password ||
+            !studentId ||
+            !academicYear ||
+            !department
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "All student details are required."
+            });
+        }
+
+        if (!allowedYears.includes(academicYear)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid academic year."
             });
         }
 
@@ -96,16 +137,13 @@ const createStudent = async (req, res) => {
         }
 
         const existing = await User.findOne({
-            $or: [
-                { email },
-                { studentId, role: "student" }
-            ]
+            $or: [{ email }, { studentId, role: "student" }]
         });
 
         if (existing) {
             return res.status(409).json({
                 success: false,
-                message: "Email or student ID already exists."
+                message: "Email or Student ID already exists."
             });
         }
 
@@ -114,30 +152,24 @@ const createStudent = async (req, res) => {
             email,
             password,
             studentId,
+            academicYear,
+            department,
             role: "student"
         });
 
         return res.status(201).json({
             success: true,
             message: "Student created successfully.",
-            student: {
-                id: student._id,
-                name: student.name,
-                email: student.email,
-                studentId: student.studentId
-            }
+            student
         });
 
     } catch (error) {
-        return res.status(error.code === 11000 ? 409 : 500).json({
+        return res.status(500).json({
             success: false,
-            message: error.code === 11000
-                ? "Email or student ID already exists."
-                : error.message
+            message: error.message
         });
     }
 };
-
 
 // GET TEACHERS
 const getTeachers = async (req, res) => {
@@ -151,7 +183,6 @@ const getTeachers = async (req, res) => {
             count: teachers.length,
             teachers
         });
-
     } catch (error) {
         return res.status(500).json({
             success: false,
@@ -159,7 +190,6 @@ const getTeachers = async (req, res) => {
         });
     }
 };
-
 
 // GET STUDENTS
 const getStudents = async (req, res) => {
@@ -173,7 +203,6 @@ const getStudents = async (req, res) => {
             count: students.length,
             students
         });
-
     } catch (error) {
         return res.status(500).json({
             success: false,
@@ -181,7 +210,6 @@ const getStudents = async (req, res) => {
         });
     }
 };
-
 
 // UPDATE USER
 const updateUser = async (req, res) => {
@@ -204,39 +232,31 @@ const updateUser = async (req, res) => {
                     message: "Name cannot be empty."
                 });
             }
-
             user.name = name.trim();
         }
 
         if (email !== undefined) {
-            const normalizedEmail = email.trim().toLowerCase();
-
-            if (!normalizedEmail) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Email cannot be empty."
-                });
-            }
+            const normalized = email.trim().toLowerCase();
 
             const duplicate = await User.findOne({
-                email: normalizedEmail,
+                email: normalized,
                 _id: { $ne: user._id }
             });
 
-            if (duplicate) {
+            if (!normalized || duplicate) {
                 return res.status(409).json({
                     success: false,
-                    message: "Email already exists."
+                    message: "Invalid or duplicate email."
                 });
             }
 
-            user.email = normalizedEmail;
+            user.email = normalized;
         }
 
         if (user.role === "teacher" && employeeId !== undefined) {
-            const normalizedId = employeeId.trim();
+            const normalized = employeeId.trim();
 
-            if (!normalizedId) {
+            if (!normalized) {
                 return res.status(400).json({
                     success: false,
                     message: "Employee ID cannot be empty."
@@ -244,7 +264,7 @@ const updateUser = async (req, res) => {
             }
 
             const duplicate = await User.findOne({
-                employeeId: normalizedId,
+                employeeId: normalized,
                 role: "teacher",
                 _id: { $ne: user._id }
             });
@@ -256,33 +276,26 @@ const updateUser = async (req, res) => {
                 });
             }
 
-            user.employeeId = normalizedId;
+            user.employeeId = normalized;
         }
 
         if (user.role === "student" && studentId !== undefined) {
-            const normalizedId = studentId.trim();
-
-            if (!normalizedId) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Student ID cannot be empty."
-                });
-            }
+            const normalized = studentId.trim();
 
             const duplicate = await User.findOne({
-                studentId: normalizedId,
+                studentId: normalized,
                 role: "student",
                 _id: { $ne: user._id }
             });
 
-            if (duplicate) {
+            if (!normalized || duplicate) {
                 return res.status(409).json({
                     success: false,
-                    message: "Student ID already exists."
+                    message: "Invalid or duplicate Student ID."
                 });
             }
 
-            user.studentId = normalizedId;
+            user.studentId = normalized;
         }
 
         await user.save();
@@ -293,13 +306,12 @@ const updateUser = async (req, res) => {
         });
 
     } catch (error) {
-        return res.status(error.code === 11000 ? 409 : 500).json({
+        return res.status(500).json({
             success: false,
             message: error.message
         });
     }
 };
-
 
 // TOGGLE USER STATUS
 const toggleUserStatus = async (req, res) => {
@@ -333,7 +345,6 @@ const toggleUserStatus = async (req, res) => {
     }
 };
 
-
 // CREATE CLASS
 const createClass = async (req, res) => {
     try {
@@ -342,7 +353,7 @@ const createClass = async (req, res) => {
         if (!name?.trim() || !section?.trim() || !academicYear?.trim()) {
             return res.status(400).json({
                 success: false,
-                message: "All class details are required."
+                message: "Class name, section and academic year are required."
             });
         }
 
@@ -363,23 +374,42 @@ const createClass = async (req, res) => {
         return res.status(error.code === 11000 ? 409 : 500).json({
             success: false,
             message: error.code === 11000
-                ? "Class already exists."
+                ? "This class already exists."
                 : error.message
         });
     }
 };
 
-
-// GET CLASSES
+// GET CLASSES WITH STUDENT COUNTS
 const getClasses = async (req, res) => {
     try {
         const classes = await Class.find()
-            .populate("createdBy", "name email");
+            .populate("createdBy", "name email")
+            .lean();
+
+        const counts = await Enrollment.aggregate([
+            { $match: { status: "active" } },
+            {
+                $group: {
+                    _id: "$classId",
+                    count: { $sum: 1 }
+                }
+            }
+        ]);
+
+        const countMap = new Map(
+            counts.map(item => [String(item._id), item.count])
+        );
+
+        const result = classes.map(item => ({
+            ...item,
+            studentCount: countMap.get(String(item._id)) || 0
+        }));
 
         return res.status(200).json({
             success: true,
-            count: classes.length,
-            classes
+            count: result.length,
+            classes: result
         });
 
     } catch (error) {
@@ -390,33 +420,120 @@ const getClasses = async (req, res) => {
     }
 };
 
+// UPDATE CLASS
+const updateClass = async (req, res) => {
+    try {
+        const { name, section, academicYear } = req.body;
+
+        const item = await Class.findById(req.params.id);
+
+        if (!item) {
+            return res.status(404).json({
+                success: false,
+                message: "Class not found."
+            });
+        }
+
+        if (name !== undefined) item.name = name.trim();
+        if (section !== undefined) item.section = section.trim();
+        if (academicYear !== undefined) {
+            item.academicYear = academicYear.trim();
+        }
+
+        if (!item.name || !item.section || !item.academicYear) {
+            return res.status(400).json({
+                success: false,
+                message: "All class details are required."
+            });
+        }
+
+        await item.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Class updated successfully.",
+            class: item
+        });
+
+    } catch (error) {
+        return res.status(error.code === 11000 ? 409 : 500).json({
+            success: false,
+            message: error.code === 11000
+                ? "A class with these details already exists."
+                : error.message
+        });
+    }
+};
+
+// TOGGLE CLASS STATUS
+const toggleClassStatus = async (req, res) => {
+    try {
+        const item = await Class.findById(req.params.id);
+
+        if (!item) {
+            return res.status(404).json({
+                success: false,
+                message: "Class not found."
+            });
+        }
+
+        item.isActive = !item.isActive;
+        await item.save();
+
+        return res.status(200).json({
+            success: true,
+            message: item.isActive
+                ? "Class activated."
+                : "Class deactivated.",
+            isActive: item.isActive
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
 
 // CREATE SUBJECT
 const createSubject = async (req, res) => {
     try {
-        const { name, code, classId, description } = req.body;
+        const { name, classId, description } = req.body;
 
-        if (!name?.trim() || !code?.trim() || !classId) {
+        if (!name?.trim() || !classId) {
             return res.status(400).json({
                 success: false,
-                message: "Subject name, code and class are required."
+                message: "Subject name and class are required."
             });
         }
 
-        const classExists = await Class.findById(classId);
+        if (!mongoose.isValidObjectId(classId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid class ID."
+            });
+        }
 
-        if (!classExists || !classExists.isActive) {
+        const classExists = await Class.findOne({
+            _id: classId,
+            isActive: true
+        });
+
+        if (!classExists) {
             return res.status(404).json({
                 success: false,
                 message: "Active class not found."
             });
         }
 
+        const code = `SUB-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+
         const subject = await Subject.create({
             name: name.trim(),
-            code: code.trim().toUpperCase(),
+            code,
             classId,
-            description: description || ""
+            description: description?.trim() || ""
         });
 
         return res.status(201).json({
@@ -428,25 +545,65 @@ const createSubject = async (req, res) => {
     } catch (error) {
         return res.status(error.code === 11000 ? 409 : 500).json({
             success: false,
-            message: error.code === 11000
-                ? "Subject code already exists in this class."
-                : error.message
+            message: error.message
         });
     }
 };
-
 
 // GET SUBJECTS
 const getSubjects = async (req, res) => {
     try {
         const subjects = await Subject.find()
-            .populate("classId", "name section academicYear")
+            .populate("classId", "name section academicYear isActive")
             .populate("teacherId", "name email employeeId");
 
         return res.status(200).json({
             success: true,
             count: subjects.length,
             subjects
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// UPDATE SUBJECT
+const updateSubject = async (req, res) => {
+    try {
+        const { name, description } = req.body;
+
+        const subject = await Subject.findById(req.params.id);
+
+        if (!subject) {
+            return res.status(404).json({
+                success: false,
+                message: "Subject not found."
+            });
+        }
+
+        if (name !== undefined) {
+            if (!name.trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Subject name cannot be empty."
+                });
+            }
+            subject.name = name.trim();
+        }
+
+        if (description !== undefined) {
+            subject.description = description.trim();
+        }
+
+        await subject.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Subject updated successfully.",
+            subject
         });
 
     } catch (error) {
@@ -457,33 +614,68 @@ const getSubjects = async (req, res) => {
     }
 };
 
-
-// ASSIGN TEACHER
-const assignTeacher = async (req, res) => {
+// TOGGLE SUBJECT STATUS
+const toggleSubjectStatus = async (req, res) => {
     try {
-        const { teacherId } = req.body;
-        const { subjectId } = req.params;
-
-        if (!teacherId) {
-            return res.status(400).json({
-                success: false,
-                message: "Teacher ID is required."
-            });
-        }
-
-        const [subject, teacher] = await Promise.all([
-            Subject.findById(subjectId),
-            User.findOne({
-                _id: teacherId,
-                role: "teacher",
-                isActive: true
-            })
-        ]);
+        const subject = await Subject.findById(req.params.id);
 
         if (!subject) {
             return res.status(404).json({
                 success: false,
                 message: "Subject not found."
+            });
+        }
+
+        subject.isActive = !subject.isActive;
+
+        await subject.save();
+
+        if (!subject.isActive) {
+            await TeacherAssignment.updateMany(
+                { subjectId: subject._id, isActive: true },
+                { $set: { isActive: false } }
+            );
+
+            subject.teacherId = null;
+            await subject.save();
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: subject.isActive
+                ? "Subject activated."
+                : "Subject deactivated.",
+            isActive: subject.isActive
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// ASSIGN TEACHER
+const assignTeacher = async (req, res) => {
+    try {
+        const { teacherId } = req.body;
+
+        const subject = await Subject.findOne({
+            _id: req.params.subjectId,
+            isActive: true
+        });
+
+        const teacher = await User.findOne({
+            _id: teacherId,
+            role: "teacher",
+            isActive: true
+        });
+
+        if (!subject) {
+            return res.status(404).json({
+                success: false,
+                message: "Active subject not found."
             });
         }
 
@@ -495,13 +687,8 @@ const assignTeacher = async (req, res) => {
         }
 
         await TeacherAssignment.updateMany(
-            {
-                subjectId: subject._id,
-                isActive: true
-            },
-            {
-                $set: { isActive: false }
-            }
+            { subjectId: subject._id, isActive: true },
+            { $set: { isActive: false } }
         );
 
         let assignment = await TeacherAssignment.findOne({
@@ -514,9 +701,7 @@ const assignTeacher = async (req, res) => {
             assignment.assignedBy = req.user._id;
             assignment.isActive = true;
             assignment.assignedAt = new Date();
-
             await assignment.save();
-
         } else {
             assignment = await TeacherAssignment.create({
                 teacherId: teacher._id,
@@ -527,7 +712,6 @@ const assignTeacher = async (req, res) => {
         }
 
         subject.teacherId = teacher._id;
-
         await subject.save();
 
         return res.status(200).json({
@@ -543,7 +727,6 @@ const assignTeacher = async (req, res) => {
         });
     }
 };
-
 
 // ENROLL STUDENT
 const enrollStudent = async (req, res) => {
@@ -563,13 +746,16 @@ const enrollStudent = async (req, res) => {
                 role: "student",
                 isActive: true
             }),
-            Class.findById(classId)
+            Class.findOne({
+                _id: classId,
+                isActive: true
+            })
         ]);
 
-        if (!student || !classExists || !classExists.isActive) {
+        if (!student || !classExists) {
             return res.status(404).json({
                 success: false,
-                message: "Student or active class not found."
+                message: "Active student or class not found."
             });
         }
 
@@ -578,32 +764,37 @@ const enrollStudent = async (req, res) => {
             classId
         });
 
-        if (enrollment) {
-            if (enrollment.status === "active") {
-                return res.status(409).json({
-                    success: false,
-                    message: "Student is already enrolled in this class."
-                });
+        if (enrollment && enrollment.status === "active") {
+            // Repair academic year for previously enrolled students.
+            if (student.academicYear !== classExists.academicYear) {
+                student.academicYear = classExists.academicYear;
+                await student.save();
             }
 
-            enrollment.status = "active";
-            enrollment.enrolledAt = new Date();
-
-            await enrollment.save();
-
-            return res.status(200).json({
-                success: true,
-                message: "Student enrollment reactivated successfully.",
-                enrollment
+            return res.status(409).json({
+                success: false,
+                message: "Student is already enrolled in this class."
             });
         }
 
-        enrollment = await Enrollment.create({
-            studentId,
-            classId
-        });
+        if (enrollment) {
+            enrollment.status = "active";
+            enrollment.enrolledAt = new Date();
+            await enrollment.save();
+        } else {
+            enrollment = await Enrollment.create({
+                studentId,
+                classId,
+                status: "active",
+                enrolledAt: new Date()
+            });
+        }
 
-        return res.status(201).json({
+        // Keep student's academic year synchronized with the class.
+        student.academicYear = classExists.academicYear;
+        await student.save();
+
+        return res.status(200).json({
             success: true,
             message: "Student enrolled successfully.",
             enrollment
@@ -612,13 +803,10 @@ const enrollStudent = async (req, res) => {
     } catch (error) {
         return res.status(error.code === 11000 ? 409 : 500).json({
             success: false,
-            message: error.code === 11000
-                ? "Student is already enrolled in this class."
-                : error.message
+            message: error.message
         });
     }
 };
-
 
 // GET ENROLLMENTS
 const getEnrollments = async (req, res) => {
@@ -632,7 +820,6 @@ const getEnrollments = async (req, res) => {
             count: enrollments.length,
             enrollments
         });
-
     } catch (error) {
         return res.status(500).json({
             success: false,
@@ -640,7 +827,6 @@ const getEnrollments = async (req, res) => {
         });
     }
 };
-
 
 module.exports = {
     createTeacher,
@@ -651,8 +837,12 @@ module.exports = {
     toggleUserStatus,
     createClass,
     getClasses,
+    updateClass,
+    toggleClassStatus,
     createSubject,
     getSubjects,
+    updateSubject,
+    toggleSubjectStatus,
     assignTeacher,
     enrollStudent,
     getEnrollments

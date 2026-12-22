@@ -1,5 +1,5 @@
 const validatePassword = (password) => {
-  if (typeof password !== "string") {
+  if (typeof password !== "string" || !password) {
     return {
       valid: false,
       message: "Password is required.",
@@ -9,7 +9,7 @@ const validatePassword = (password) => {
   if (password.length < 8 || password.length > 128) {
     return {
       valid: false,
-      message: "Password must contain 8–128 characters.",
+      message: "Password must contain 8-128 characters.",
     };
   }
 

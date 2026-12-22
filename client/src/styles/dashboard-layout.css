@@ -624,3 +624,166 @@
     gap: 8px;
   }
 }
+/* ==========================================
+   SENTINEL RESPONSIVE DASHBOARD UPDATE
+========================================== */
+
+.dashboard-shell {
+  width: 100%;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+.sidebar {
+  height: 100dvh;
+  height: 100vh;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.sidebar-nav {
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sidebar-link {
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+.main-content {
+  width: calc(100% - 265px);
+  max-width: calc(100% - 265px);
+}
+
+.dashboard-content {
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.topbar {
+  width: 100%;
+  min-width: 0;
+}
+
+.topbar-actions {
+  min-width: 0;
+}
+
+.topbar-profile {
+  flex-shrink: 0;
+}
+
+button,
+.sidebar-link {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 1050px) {
+  .main-content {
+    width: calc(100% - 245px);
+    max-width: calc(100% - 245px);
+  }
+
+  .topbar {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+
+@media (max-width: 800px) {
+  .main-content {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .sidebar {
+    width: min(285px, 85vw);
+    height: 100dvh;
+    height: 100vh;
+    z-index: 120;
+  }
+
+  .sidebar-backdrop {
+    z-index: 110;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    min-height: 64px;
+    padding: 10px 14px;
+  }
+
+  .mobile-menu-button {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+  }
+
+  .topbar-title strong {
+    font-size: 14px;
+  }
+
+  .topbar-actions {
+    gap: 9px;
+  }
+
+  .dashboard-content {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    min-height: 60px;
+    padding: 8px 11px;
+  }
+
+  .topbar-title > span {
+    font-size: 7px;
+  }
+
+  .topbar-title strong {
+    font-size: 12px;
+  }
+
+  .topbar-search {
+    width: 34px;
+    min-width: 34px;
+  }
+
+  .topbar-icon-button {
+    width: 37px;
+    height: 37px;
+  }
+
+  .topbar-avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .dashboard-footer {
+    gap: 7px;
+    padding: 13px 10px;
+    font-size: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .topbar-left,
+  .topbar-actions {
+    gap: 5px;
+  }
+
+  .topbar {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .topbar-title strong {
+    font-size: 11px;
+  }
+}

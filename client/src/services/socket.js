@@ -3,32 +3,47 @@ import { getStoredToken } from "./api";
 
 let socket = null;
 
+const getSocketURL = () => {
+    if (import.meta.env.VITE_SOCKET_URL) {
+        return import.meta.env.VITE_SOCKET_URL;
+    }
+
+    if (import.meta.env.VITE_API_URL) {
+        return import.meta.env.VITE_API_URL.replace(/\/api\/?$/, "");
+    }
+
+    if (typeof window !== "undefined") {
+        const protocol =
+            window.location.protocol === "https:" ? "https:" : "http:";
+
+        return `${protocol}//${window.location.hostname}:5000`;
+    }
+
+    return "http://localhost:5000";
+};
+
 export const connectSocket = () => {
     const token = getStoredToken();
 
-    if (!token) {
-        return null;
-    }
+    if (!token) return null;
 
-    if (socket?.connected) {
-        return socket;
-    }
-
+    // Reuse existing socket connection or connection attempt.
     if (socket) {
+        if (socket.auth?.token === token) {
+            return socket;
+        }
+
         socket.disconnect();
+        socket = null;
     }
 
-    const socketURL =
-        import.meta.env.VITE_SOCKET_URL ||
-        import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, "") ||
-        "http://localhost:5000";
-
-    socket = io(socketURL, {
+    socket = io(getSocketURL(), {
         auth: { token },
         transports: ["websocket", "polling"],
         reconnection: true,
-        reconnectionAttempts: 5,
-        reconnectionDelay: 1000
+        reconnectionAttempts: 10,
+        reconnectionDelay: 1000,
+        timeout: 20000,
     });
 
     socket.on("connect_error", (error) => {

@@ -1,122 +1,152 @@
+const mongoose = require("mongoose");
 const User = require("../models/User");
 
+// Get pending student registration requests
 const getRegistrationRequests = async (req, res) => {
-  try {
-    const requests = await User.find({
-      role: "student",
-      registrationStatus: "pending",
-    })
-      .select("name email studentId registrationStatus createdAt")
-      .sort({ createdAt: -1 });
+    try {
+        const requests = await User.find({
+            role: "student",
+            registrationStatus: "pending"
+        })
+            .select(
+                "name email studentId academicYear department registrationStatus createdAt"
+            )
+            .sort({ createdAt: -1 })
+            .lean();
 
-    return res.status(200).json({
-      success: true,
-      count: requests.length,
-      requests,
-    });
-  } catch (error) {
-    console.error("Registration request fetch error:", error);
+        return res.status(200).json({
+            success: true,
+            count: requests.length,
+            requests
+        });
 
-    return res.status(500).json({
-      success: false,
-      message: "Unable to load registration requests.",
-    });
-  }
+    } catch (error) {
+        console.error("Get Registration Requests Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to load registration requests."
+        });
+    }
 };
 
+
+// Approve student registration
 const approveRegistration = async (req, res) => {
-  try {
-    const student = await User.findOne({
-      _id: req.params.id,
-      role: "student",
-      registrationStatus: "pending",
-    });
+    try {
+        const { id } = req.params;
 
-    if (!student) {
-      return res.status(404).json({
-        success: false,
-        message: "Pending registration not found.",
-      });
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid student ID."
+            });
+        }
+
+        const student = await User.findOne({
+            _id: id,
+            role: "student"
+        });
+
+        if (!student) {
+            return res.status(404).json({
+                success: false,
+                message: "Student not found."
+            });
+        }
+
+        if (student.registrationStatus === "approved") {
+            return res.status(400).json({
+                success: false,
+                message: "Student is already approved."
+            });
+        }
+
+        student.registrationStatus = "approved";
+        await student.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Student registration approved successfully.",
+            student: {
+                _id: student._id,
+                name: student.name,
+                email: student.email,
+                studentId: student.studentId,
+                registrationStatus: student.registrationStatus
+            }
+        });
+
+    } catch (error) {
+        console.error("Approve Registration Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to approve student registration."
+        });
     }
-
-    student.registrationStatus = "approved";
-    student.rejectionReason = "";
-    student.isActive = true;
-
-    await student.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Student registration approved successfully.",
-      student: {
-        id: student._id,
-        name: student.name,
-        email: student.email,
-        studentId: student.studentId,
-        isActive: student.isActive,
-        registrationStatus: student.registrationStatus,
-      },
-    });
-  } catch (error) {
-    console.error("Registration approval error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to approve registration.",
-    });
-  }
 };
 
+
+// Reject student registration
 const rejectRegistration = async (req, res) => {
-  try {
-    const reason = String(req.body.reason || "").trim();
+    try {
+        const { id } = req.params;
 
-    if (reason.length > 500) {
-      return res.status(400).json({
-        success: false,
-        message: "Reason must be 500 characters or fewer.",
-      });
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid student ID."
+            });
+        }
+
+        const student = await User.findOne({
+            _id: id,
+            role: "student"
+        });
+
+        if (!student) {
+            return res.status(404).json({
+                success: false,
+                message: "Student not found."
+            });
+        }
+
+        if (student.registrationStatus === "rejected") {
+            return res.status(400).json({
+                success: false,
+                message: "Student registration is already rejected."
+            });
+        }
+
+        student.registrationStatus = "rejected";
+        await student.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Student registration rejected successfully.",
+            student: {
+                _id: student._id,
+                name: student.name,
+                email: student.email,
+                studentId: student.studentId,
+                registrationStatus: student.registrationStatus
+            }
+        });
+
+    } catch (error) {
+        console.error("Reject Registration Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to reject student registration."
+        });
     }
-
-    const student = await User.findOne({
-      _id: req.params.id,
-      role: "student",
-      registrationStatus: "pending",
-    });
-
-    if (!student) {
-      return res.status(404).json({
-        success: false,
-        message: "Pending registration not found.",
-      });
-    }
-
-    student.registrationStatus = "rejected";
-    student.rejectionReason = reason;
-    student.isActive = false;
-
-    await student.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Student registration rejected.",
-      student: {
-        id: student._id,
-        registrationStatus: student.registrationStatus,
-      },
-    });
-  } catch (error) {
-    console.error("Registration rejection error:", error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to reject registration.",
-    });
-  }
 };
+
 
 module.exports = {
-  getRegistrationRequests,
-  approveRegistration,
-  rejectRegistration,
+    getRegistrationRequests,
+    approveRegistration,
+    rejectRegistration
 };

@@ -616,3 +616,142 @@
     font-size: 9px;
   }
 }
+/* ==========================================
+   ADMIN DASHBOARD RESPONSIVE
+========================================== */
+
+.admin-dashboard {
+  width: 100%;
+  max-width: 1500px;
+  min-width: 0;
+  padding: clamp(12px, 2.5vw, 26px);
+}
+
+.admin-welcome {
+  min-width: 0;
+  gap: 20px;
+}
+
+.admin-stats-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-quick-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-user-overview {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-table-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-dashboard-table {
+  min-width: 650px;
+}
+
+.admin-action-card,
+.admin-stat-card,
+.admin-user-overview-card {
+  min-width: 0;
+}
+
+@media (max-width: 1050px) {
+  .admin-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-quick-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .admin-dashboard {
+    padding: 14px;
+  }
+
+  .admin-welcome {
+    min-height: 170px;
+    padding: 22px 18px;
+    flex-wrap: wrap;
+  }
+
+  .admin-welcome h1 {
+    font-size: 25px;
+  }
+
+  .admin-welcome p {
+    font-size: 12px;
+  }
+
+  .admin-refresh-button {
+    min-height: 42px;
+  }
+
+  .admin-user-overview {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-overview-heading,
+  .admin-section-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-dashboard {
+    padding: 11px;
+  }
+
+  .admin-stats-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+
+  .admin-stat-card {
+    padding: 13px 11px;
+  }
+
+  .admin-stat-card h3 {
+    font-size: 25px;
+  }
+
+  .admin-stat-top > span {
+    font-size: 10px;
+  }
+
+  .admin-stat-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .admin-quick-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-welcome {
+    padding: 19px 15px;
+  }
+
+  .admin-welcome h1 {
+    font-size: 22px;
+  }
+
+  .admin-dashboard-table th,
+  .admin-dashboard-table td {
+    padding: 12px;
+    white-space: nowrap;
+  }
+
+  .admin-overview-heading h2,
+  .admin-section-heading h2 {
+    font-size: 16px;
+  }
+}

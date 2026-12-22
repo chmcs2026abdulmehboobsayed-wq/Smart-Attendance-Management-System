@@ -210,6 +210,35 @@ export const AuthProvider = ({ children }) => {
     []
   );
 
+  // Update the active session after password change.
+  const updateSessionToken = useCallback((newToken) => {
+    if (!newToken || isExpired(newToken)) {
+      return false;
+    }
+
+    const activeStorage = [localStorage, sessionStorage].find(
+      (storage) =>
+        storage.getItem("token") ||
+        storage.getItem("adminToken") ||
+        storage.getItem("accessToken")
+    );
+
+    if (!activeStorage) {
+      return false;
+    }
+
+    activeStorage.setItem("token", newToken);
+    activeStorage.removeItem("adminToken");
+    activeStorage.removeItem("accessToken");
+
+    setToken(newToken);
+
+    disconnectSocket();
+    connectSocket(newToken);
+
+    return true;
+  }, []);
+
   // Automatically end an expired session.
   useEffect(() => {
     if (!token) return;
@@ -240,6 +269,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: Boolean(user && token),
     login,
     logout,
+    updateSessionToken,
   };
 
   return (

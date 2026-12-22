@@ -25,9 +25,13 @@ const protect = async (req, res, next) => {
       });
     }
 
+    // Invalidate tokens created before the password change.
+    // JWT iat is stored in seconds.
     if (
       user.passwordChangedAt &&
-      decoded.iat * 1000 < user.passwordChangedAt.getTime()
+      typeof decoded.iat === "number" &&
+      decoded.iat <
+        Math.floor(user.passwordChangedAt.getTime() / 1000)
     ) {
       return res.status(401).json({
         success: false,

@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
-  Plus, Search, RefreshCw, BookOpen, X, UserRound,
+  Plus,
+  Search,
+  RefreshCw,
+  BookOpen,
+  X,
+  UserRound,
 } from "lucide-react";
 import API from "../../services/api";
 
 const emptyForm = {
   name: "",
-  code: "",
   description: "",
   classId: "",
 };
@@ -58,24 +62,21 @@ export default function ManageSubjects() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!form.name.trim() || !form.code.trim() || !form.classId) {
-      toast.error("Subject name, code and class are required.");
+    if (!form.name.trim() || !form.classId) {
+      toast.error("Subject name and class are required.");
       return;
     }
 
     try {
       setSaving(true);
 
-      // Backend requires classId.
       await API.post("/admin/subjects", {
         name: form.name.trim(),
-        code: form.code.trim().toUpperCase(),
         description: form.description.trim(),
         classId: form.classId,
       });
 
       toast.success("Subject created successfully.");
-
       setForm(emptyForm);
       setShowForm(false);
       await loadData();
@@ -110,7 +111,7 @@ export default function ManageSubjects() {
     }
   };
 
-  const filteredSubjects = subjects.filter(subject => {
+  const filteredSubjects = subjects.filter((subject) => {
     const query = search.toLowerCase();
 
     return (
@@ -130,14 +131,19 @@ export default function ManageSubjects() {
           <p>Create class-wise subjects and assign teachers.</p>
         </div>
 
-        <button className="btn-primary" onClick={() => setShowForm(true)}>
+        <button
+          className="btn-primary"
+          onClick={() => setShowForm(true)}
+        >
           <Plus size={18} /> Add Subject
         </button>
       </div>
 
       <div className="stats-grid">
         <div className="stat-card">
-          <div className="stat-icon"><BookOpen size={22} /></div>
+          <div className="stat-icon">
+            <BookOpen size={22} />
+          </div>
           <div>
             <span>Total Subjects</span>
             <h2>{subjects.length}</h2>
@@ -145,10 +151,12 @@ export default function ManageSubjects() {
         </div>
 
         <div className="stat-card">
-          <div className="stat-icon"><UserRound size={22} /></div>
+          <div className="stat-icon">
+            <UserRound size={22} />
+          </div>
           <div>
             <span>Assigned Teachers</span>
-            <h2>{subjects.filter(s => s.teacherId).length}</h2>
+            <h2>{subjects.filter((s) => s.teacherId).length}</h2>
           </div>
         </div>
       </div>
@@ -166,7 +174,7 @@ export default function ManageSubjects() {
               <input
                 placeholder="Search subject or class..."
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={(e) => setSearch(e.target.value)}
               />
             </div>
 
@@ -193,7 +201,7 @@ export default function ManageSubjects() {
 
               <tbody>
                 {filteredSubjects.length ? (
-                  filteredSubjects.map(subject => {
+                  filteredSubjects.map((subject) => {
                     const id = subject._id || subject.id;
 
                     return (
@@ -223,13 +231,15 @@ export default function ManageSubjects() {
                             <div className="assign-control">
                               <select
                                 value={selectedTeacher}
-                                onChange={e => setSelectedTeacher(e.target.value)}
+                                onChange={(e) =>
+                                  setSelectedTeacher(e.target.value)
+                                }
                               >
                                 <option value="">Select teacher</option>
 
                                 {teachers
-                                  .filter(t => t.isActive !== false)
-                                  .map(teacher => (
+                                  .filter((t) => t.isActive !== false)
+                                  .map((teacher) => (
                                     <option
                                       key={teacher._id}
                                       value={teacher._id}
@@ -290,7 +300,10 @@ export default function ManageSubjects() {
           className="modal-overlay"
           onClick={() => !saving && setShowForm(false)}
         >
-          <div className="modal-card" onClick={e => e.stopPropagation()}>
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header">
               <div>
                 <h2>Create Subject</h2>
@@ -312,18 +325,10 @@ export default function ManageSubjects() {
                 <input
                   required
                   value={form.name}
-                  onChange={e => setForm({...form, name: e.target.value})}
+                  onChange={(e) =>
+                    setForm({ ...form, name: e.target.value })
+                  }
                   placeholder="Artificial Intelligence"
-                />
-              </label>
-
-              <label>
-                Subject Code *
-                <input
-                  required
-                  value={form.code}
-                  onChange={e => setForm({...form, code: e.target.value})}
-                  placeholder="CS601"
                 />
               </label>
 
@@ -332,13 +337,15 @@ export default function ManageSubjects() {
                 <select
                   required
                   value={form.classId}
-                  onChange={e => setForm({...form, classId: e.target.value})}
+                  onChange={(e) =>
+                    setForm({ ...form, classId: e.target.value })
+                  }
                 >
                   <option value="">Select class</option>
 
                   {classes
-                    .filter(item => item.isActive !== false)
-                    .map(item => (
+                    .filter((item) => item.isActive !== false)
+                    .map((item) => (
                       <option key={item._id} value={item._id}>
                         {item.name} - {item.section} ({item.academicYear})
                       </option>
@@ -351,7 +358,9 @@ export default function ManageSubjects() {
                 <textarea
                   rows="3"
                   value={form.description}
-                  onChange={e => setForm({...form, description: e.target.value})}
+                  onChange={(e) =>
+                    setForm({ ...form, description: e.target.value })
+                  }
                   placeholder="Subject description"
                 />
               </label>

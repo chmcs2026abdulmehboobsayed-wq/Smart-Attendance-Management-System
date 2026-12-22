@@ -5,11 +5,25 @@ import {
 } from "lucide-react";
 import API from "../../services/api";
 
+const departments = [
+  "Computer Science",
+  "Information Technology",
+  "Computer Engineering",
+  "AI&DS",
+  "AI&ML",
+  "Data Science",
+  "Electronics",
+  "Mechanical Engineering",
+  "Civil Engineering",
+];
+
 const emptyForm = {
   name: "",
   email: "",
   password: "",
   studentId: "",
+  academicYear: "",
+  department: "",
   classId: "",
 };
 
@@ -54,8 +68,14 @@ export default function ManageStudents() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!form.name.trim() || !form.email.trim() ||
-        !form.password || !form.studentId.trim()) {
+    if (
+      !form.name.trim() ||
+      !form.email.trim() ||
+      !form.password ||
+      !form.studentId.trim() ||
+      !form.academicYear ||
+      !form.department
+    ) {
       toast.error("Please complete all required fields.");
       return;
     }
@@ -63,18 +83,24 @@ export default function ManageStudents() {
     try {
       setSaving(true);
 
-      // Backend expects studentId, not rollNumber.
+      const selectedClass = classes.find(
+        (item) => String(item._id) === String(form.classId)
+      );
+
+      const academicYear =
+        selectedClass?.academicYear || form.academicYear;
+
       const response = await API.post("/admin/students", {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
         password: form.password,
         studentId: form.studentId.trim(),
+        academicYear,
+        department: form.department,
       });
 
-      const createdStudent =
-        response.data?.student;
+      const createdStudent = response.data?.student;
 
-      // Class assignment is a separate backend operation.
       if (form.classId && createdStudent?.id) {
         try {
           await API.post("/admin/enrollments", {
@@ -86,7 +112,8 @@ export default function ManageStudents() {
         } catch (enrollmentError) {
           toast.error(
             "Student created, but class enrollment failed: " +
-            (enrollmentError.response?.data?.message || "Try enrollment separately.")
+            (enrollmentError.response?.data?.message ||
+              "Try enrollment separately.")
           );
         }
       } else {
@@ -319,10 +346,60 @@ export default function ManageStudents() {
               </label>
 
               <label>
+                Academic Year *
+                <select
+                  required
+                  value={form.academicYear}
+                  onChange={e =>
+                    setForm({...form, academicYear: e.target.value})
+                  }
+                >
+                  <option value="">Select Academic Year</option>
+                  <option value="FY">FY</option>
+                  <option value="SY">SY</option>
+                  <option value="TY">TY</option>
+                  <option value="FINAL">FINAL</option>
+                </select>
+              </label>
+
+              <label>
+                Department *
+                <select
+                  required
+                  value={form.department}
+                  onChange={e =>
+                    setForm({...form, department: e.target.value})
+                  }
+                >
+                  <option value="">Select Department</option>
+
+                  {departments.map(department => (
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
                 Assign Class (Optional)
                 <select
                   value={form.classId}
-                  onChange={e => setForm({...form, classId: e.target.value})}
+                  onChange={e => {
+                    const classId = e.target.value;
+
+                    const selectedClass = classes.find(
+                      item => String(item._id) === String(classId)
+                    );
+
+                    setForm(prev => ({
+                      ...prev,
+                      classId,
+                      academicYear:
+                        selectedClass?.academicYear ||
+                        prev.academicYear,
+                    }));
+                  }}
                 >
                   <option value="">Create without class assignment</option>
 

@@ -6,11 +6,13 @@ const {
 } = require("../middleware/authMiddleware");
 
 const {
+    startSession,
     markAttendance,
     checkIn,
     getLiveAttendance,
     endSession,
-    getMyAttendance
+    getMyAttendance,
+    getTeacherSessionHistory
 } = require("../controllers/attendanceController");
 
 const {
@@ -37,7 +39,9 @@ const {
 
 const router = express.Router();
 
+// ============================================
 // TEACHER ATTENDANCE
+// ============================================
 
 router.get(
     "/active",
@@ -67,7 +71,16 @@ router.patch(
     endSession
 );
 
+router.get(
+    "/history",
+    protect,
+    authorize("teacher"),
+    getTeacherSessionHistory
+);
+
+// ============================================
 // BULK ATTENDANCE
+// ============================================
 
 router.post(
     "/bulk-mark",
@@ -76,7 +89,9 @@ router.post(
     bulkMarkAttendance
 );
 
+// ============================================
 // QR ATTENDANCE
+// ============================================
 
 router.post(
     "/qr/:sessionId",
@@ -92,7 +107,9 @@ router.post(
     scanAttendanceQR
 );
 
+// ============================================
 // STUDENT ATTENDANCE
+// ============================================
 
 router.get(
     "/student-active",

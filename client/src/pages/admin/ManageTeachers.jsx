@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Plus, Search, RefreshCw, Users, X, UserPlus } from "lucide-react";
+import {
+  Plus,
+  Search,
+  RefreshCw,
+  Users,
+  X,
+  UserPlus,
+} from "lucide-react";
 import API from "../../services/api";
 
 const emptyForm = {
   name: "",
   email: "",
   password: "",
-  employeeId: "",
 };
 
 export default function ManageTeachers() {
@@ -21,17 +27,18 @@ export default function ManageTeachers() {
   const loadTeachers = async () => {
     try {
       setLoading(true);
+
       const response = await API.get("/admin/teachers");
-      const data = response.data;
 
       setTeachers(
-        data.teachers ||
-        data.data?.teachers ||
-        data.data ||
-        []
+        response.data?.teachers ||
+          response.data?.data?.teachers ||
+          []
       );
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to load teachers");
+      toast.error(
+        error.response?.data?.message || "Failed to load teachers"
+      );
     } finally {
       setLoading(false);
     }
@@ -41,19 +48,42 @@ export default function ManageTeachers() {
     loadTeachers();
   }, []);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (
+      !form.name.trim() ||
+      !form.email.trim() ||
+      !form.password
+    ) {
+      toast.error("Please fill all required fields.");
+      return;
+    }
+
+    if (form.password.length < 8) {
+      toast.error("Password must contain at least 8 characters.");
+      return;
+    }
 
     try {
       setSaving(true);
-      await API.post("/admin/teachers", form);
 
-      toast.success("Teacher added successfully");
+      await API.post("/admin/teachers", {
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+      });
+
+      toast.success("Teacher added successfully.");
+
       setForm(emptyForm);
       setShowForm(false);
-      loadTeachers();
+
+      await loadTeachers();
     } catch (error) {
-      toast.error(error.response?.data?.message || "Unable to add teacher");
+      toast.error(
+        error.response?.data?.message || "Unable to add teacher"
+      );
     } finally {
       setSaving(false);
     }
@@ -61,19 +91,23 @@ export default function ManageTeachers() {
 
   const toggleStatus = async (teacher) => {
     try {
-      await API.patch(`/admin/users/${teacher._id || teacher.id}/status`, {
-        isActive: teacher.isActive === false,
-      });
+      await API.patch(
+        `/admin/users/${teacher._id || teacher.id}/status`
+      );
 
-      toast.success("Teacher status updated");
-      loadTeachers();
+      toast.success("Teacher status updated.");
+
+      await loadTeachers();
     } catch (error) {
-      toast.error(error.response?.data?.message || "Status update failed");
+      toast.error(
+        error.response?.data?.message || "Status update failed"
+      );
     }
   };
 
   const filteredTeachers = teachers.filter((teacher) => {
     const value = search.toLowerCase();
+
     return (
       teacher.name?.toLowerCase().includes(value) ||
       teacher.email?.toLowerCase().includes(value) ||
@@ -90,14 +124,20 @@ export default function ManageTeachers() {
           <p>Manage faculty accounts and access.</p>
         </div>
 
-        <button className="btn-primary" onClick={() => setShowForm(true)}>
+        <button
+          className="btn-primary"
+          onClick={() => setShowForm(true)}
+        >
           <Plus size={18} /> Add Teacher
         </button>
       </div>
 
       <div className="stats-grid">
         <div className="stat-card">
-          <div className="stat-icon"><Users size={22} /></div>
+          <div className="stat-icon">
+            <Users size={22} />
+          </div>
+
           <div>
             <span>Total Teachers</span>
             <h2>{teachers.length}</h2>
@@ -115,6 +155,7 @@ export default function ManageTeachers() {
           <div className="toolbar-actions">
             <div className="search-box">
               <Search size={17} />
+
               <input
                 placeholder="Search teachers..."
                 value={search}
@@ -122,14 +163,20 @@ export default function ManageTeachers() {
               />
             </div>
 
-            <button className="btn-icon" onClick={loadTeachers}>
+            <button
+              className="btn-icon"
+              onClick={loadTeachers}
+              disabled={loading}
+            >
               <RefreshCw size={18} />
             </button>
           </div>
         </div>
 
         {loading ? (
-          <div className="loading-state">Loading teachers...</div>
+          <div className="loading-state">
+            Loading teachers...
+          </div>
         ) : (
           <div className="table-wrapper">
             <table className="data-table">
@@ -152,22 +199,39 @@ export default function ManageTeachers() {
                           <div className="user-avatar">
                             {teacher.name?.charAt(0)?.toUpperCase() || "T"}
                           </div>
-                          <strong>{teacher.name || "Unnamed"}</strong>
+
+                          <strong>
+                            {teacher.name || "Unnamed"}
+                          </strong>
                         </div>
                       </td>
+
                       <td>{teacher.employeeId || "—"}</td>
+
                       <td>{teacher.email || "—"}</td>
+
                       <td>
-                        <span className={`status-badge ${teacher.isActive === false ? "inactive" : "active"}`}>
-                          {teacher.isActive === false ? "Inactive" : "Active"}
+                        <span
+                          className={`status-badge ${
+                            teacher.isActive === false
+                              ? "inactive"
+                              : "active"
+                          }`}
+                        >
+                          {teacher.isActive === false
+                            ? "Inactive"
+                            : "Active"}
                         </span>
                       </td>
+
                       <td>
                         <button
                           className="btn-secondary btn-small"
                           onClick={() => toggleStatus(teacher)}
                         >
-                          {teacher.isActive === false ? "Activate" : "Deactivate"}
+                          {teacher.isActive === false
+                            ? "Activate"
+                            : "Deactivate"}
                         </button>
                       </td>
                     </tr>
@@ -186,14 +250,28 @@ export default function ManageTeachers() {
       </div>
 
       {showForm && (
-        <div className="modal-overlay" onClick={() => setShowForm(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="modal-overlay"
+          onClick={() => !saving && setShowForm(false)}
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="modal-header">
               <div>
                 <h2>Add Teacher</h2>
-                <p>Create a faculty account.</p>
+                <p>
+                  Create a faculty account. Employee ID will be generated
+                  automatically.
+                </p>
               </div>
-              <button className="btn-icon" onClick={() => setShowForm(false)}>
+
+              <button
+                className="btn-icon"
+                disabled={saving}
+                onClick={() => setShowForm(false)}
+              >
                 <X size={20} />
               </button>
             </div>
@@ -204,7 +282,9 @@ export default function ManageTeachers() {
                 <input
                   required
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, name: e.target.value })
+                  }
                   placeholder="Teacher name"
                 />
               </label>
@@ -215,7 +295,9 @@ export default function ManageTeachers() {
                   required
                   type="email"
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, email: e.target.value })
+                  }
                   placeholder="teacher@example.com"
                 />
               </label>
@@ -225,18 +307,12 @@ export default function ManageTeachers() {
                 <input
                   required
                   type="password"
+                  minLength={8}
                   value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, password: e.target.value })
+                  }
                   placeholder="Create password"
-                />
-              </label>
-
-              <label>
-                Employee ID
-                <input
-                  value={form.employeeId}
-                  onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
-                  placeholder="Employee ID"
                 />
               </label>
 
@@ -244,11 +320,16 @@ export default function ManageTeachers() {
                 <button
                   type="button"
                   className="btn-secondary"
+                  disabled={saving}
                   onClick={() => setShowForm(false)}
                 >
                   Cancel
                 </button>
-                <button className="btn-primary" disabled={saving}>
+
+                <button
+                  className="btn-primary"
+                  disabled={saving}
+                >
                   <UserPlus size={17} />
                   {saving ? "Creating..." : "Create Teacher"}
                 </button>

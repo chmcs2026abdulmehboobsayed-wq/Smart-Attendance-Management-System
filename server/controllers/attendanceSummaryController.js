@@ -10,25 +10,52 @@ const getMyAttendanceSummary = async (req, res) => {
     try {
         const studentId = req.user._id;
 
+        // 1. Get student's active enrollments
         const enrollments = await Enrollment.find({
             studentId,
             status: "active"
         }).select("classId");
 
-        const classIds = enrollments
-            .map(item => item.classId)
-            .filter(Boolean);
+        const classIds = [
+            ...new Set(
+                enrollments
+                    .map(item => String(item.classId))
+                    .filter(Boolean)
+            )
+        ];
 
+        if (classIds.length === 0) {
+            return res.status(200).json({
+                success: true,
+                requiredAttendance: REQUIRED_ATTENDANCE,
+                summary: {
+                    totalSessions: 0,
+                    present: 0,
+                    late: 0,
+                    partial: 0,
+                    absent: 0,
+                    pendingReview: 0,
+                    attended: 0,
+                    attendancePercentage: 0
+                },
+                attendance: [],
+                subjectBreakdown: [],
+                shortageAlerts: []
+            });
+        }
+
+        // 2. Get ended sessions
         const sessions = await AttendanceSession.find({
             classId: { $in: classIds },
             status: "ended"
         })
             .populate("subjectId", "name code")
             .populate("classId", "name section")
-            .sort({ startTime: 1 });
+            .sort({ startTime: -1 });
 
-        const sessionIds = sessions.map(item => item._id);
+        const sessionIds = sessions.map(session => session._id);
 
+        // 3. Get attendance records
         const records = await AttendanceRecord.find({
             studentId,
             sessionId: { $in: sessionIds }
@@ -41,6 +68,7 @@ const getMyAttendanceSummary = async (req, res) => {
             ])
         );
 
+        // 4. Prepare attendance calculations
         const subjectMap = new Map();
         const attendance = [];
 
@@ -53,6 +81,7 @@ const getMyAttendanceSummary = async (req, res) => {
 
         for (const session of sessions) {
             const record = recordMap.get(String(session._id));
+
             const status = record?.status || "absent";
 
             if (status === "present") {
@@ -77,10 +106,14 @@ const getMyAttendanceSummary = async (req, res) => {
             const subjectName =
                 session.subjectId?.name || "Unknown Subject";
 
+            const subjectCode =
+                session.subjectId?.code || "";
+
             if (!subjectMap.has(subjectId)) {
                 subjectMap.set(subjectId, {
                     subjectId,
                     subjectName,
+                    subjectCode,
                     total: 0,
                     attended: 0,
                     present: 0,
@@ -110,7 +143,6 @@ const getMyAttendanceSummary = async (req, res) => {
                 subject.absent++;
             }
 
-            // Calendar-compatible session structure
             attendance.push({
                 _id: record?._id || session._id,
 
@@ -123,6 +155,7 @@ const getMyAttendanceSummary = async (req, res) => {
 
                 subjectId: session.subjectId?._id,
                 subjectName,
+                subjectCode,
 
                 classId: session.classId,
 
@@ -133,12 +166,14 @@ const getMyAttendanceSummary = async (req, res) => {
             });
         }
 
+        // 5. Overall attendance percentage
         const total = sessions.length;
 
         const percentage = total
             ? Number(((attended / total) * 100).toFixed(2))
             : 0;
 
+        // 6. Subject-wise percentage
         const subjectBreakdown = Array.from(
             subjectMap.values()
         ).map(subject => ({
@@ -147,16 +182,34 @@ const getMyAttendanceSummary = async (req, res) => {
             percentage: subject.total
                 ? Number(
                     (
-                        subject.attended /
-                        subject.total *
+                        (subject.attended / subject.total) *
                         100
                     ).toFixed(2)
                 )
                 : 0
         }));
 
-        // Attendance shortage alerts
+        // 7. Get existing shortage notifications together
+        const validSubjectIds = subjectBreakdown
+            .map(subject => subject.subjectId)
+            .filter(id => id !== "unknown");
+
+        const existingNotifications = await Notification.find({
+            userId: studentId,
+            type: "shortage",
+            referenceId: { $in: validSubjectIds }
+        });
+
+        const notificationMap = new Map(
+            existingNotifications.map(notification => [
+                String(notification.referenceId),
+                notification
+            ])
+        );
+
+        // 8. Generate shortage alerts
         const shortageAlerts = [];
+        const recoveredSubjectIds = [];
 
         for (const subject of subjectBreakdown) {
             if (
@@ -188,6 +241,7 @@ const getMyAttendanceSummary = async (req, res) => {
                 shortageAlerts.push({
                     subjectId: subject.subjectId,
                     subjectName: subject.subjectName,
+                    subjectCode: subject.subjectCode,
 
                     attendancePercentage: subject.percentage,
                     percentage: subject.percentage,
@@ -202,18 +256,18 @@ const getMyAttendanceSummary = async (req, res) => {
                     message
                 });
 
-                const existingNotification =
-                    await Notification.findOne({
-                        userId: studentId,
-                        type: "shortage",
-                        referenceId: subject.subjectId
-                    });
+                const existingNotification = notificationMap.get(
+                    subject.subjectId
+                );
 
                 if (existingNotification) {
-                    existingNotification.message = message;
-                    existingNotification.isRead = false;
+                    // Only update and mark unread if the alert changed.
+                    if (existingNotification.message !== message) {
+                        existingNotification.message = message;
+                        existingNotification.isRead = false;
 
-                    await existingNotification.save();
+                        await existingNotification.save();
+                    }
                 } else {
                     await sendNotification(
                         req.app.get("io"),
@@ -224,22 +278,27 @@ const getMyAttendanceSummary = async (req, res) => {
                         subject.subjectId
                     );
                 }
-            } else {
-                // Mark old shortage notification as read
-                await Notification.updateOne(
-                    {
-                        userId: studentId,
-                        type: "shortage",
-                        referenceId: subject.subjectId,
-                        isRead: false
-                    },
-                    {
-                        $set: { isRead: true }
-                    }
-                );
+            } else if (subject.subjectId !== "unknown") {
+                recoveredSubjectIds.push(subject.subjectId);
             }
         }
 
+        // 9. Mark recovered shortage notifications as read
+        if (recoveredSubjectIds.length > 0) {
+            await Notification.updateMany(
+                {
+                    userId: studentId,
+                    type: "shortage",
+                    referenceId: { $in: recoveredSubjectIds },
+                    isRead: false
+                },
+                {
+                    $set: { isRead: true }
+                }
+            );
+        }
+
+        // 10. Send final response
         return res.status(200).json({
             success: true,
 
@@ -262,7 +321,10 @@ const getMyAttendanceSummary = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Attendance summary error:", error);
+        console.error(
+            "Attendance summary error:",
+            error
+        );
 
         return res.status(500).json({
             success: false,

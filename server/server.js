@@ -8,6 +8,7 @@ const connectDB = require("./config/db");
 const initializeSocket = require("./socket");
 
 const authRoutes = require("./routes/authRoutes");
+const profileRoutes = require("./routes/profileRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const adminAnalyticsRoutes = require("./routes/adminAnalyticsRoutes");
 const teacherRoutes = require("./routes/teacherRoutes");
@@ -64,10 +65,14 @@ app.get("/api/health", (req, res) => {
 
 // API Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/profile", profileRoutes);
+
 app.use("/api/admin", adminRoutes);
 app.use("/api/admin/analytics", adminAnalyticsRoutes);
+
 app.use("/api/teacher", teacherRoutes);
 app.use("/api/student", studentRoutes);
+
 app.use("/api/attendance", attendanceRoutes);
 app.use("/api/corrections", correctionRoutes);
 app.use("/api/notifications", notificationRoutes);
@@ -90,6 +95,7 @@ const startServer = async () => {
             console.log(`Server running on port ${PORT}`);
             console.log("Socket.IO is ready!");
             console.log("Notification API is ready!");
+            console.log("Profile Management API is ready!");
         });
 
     } catch (error) {

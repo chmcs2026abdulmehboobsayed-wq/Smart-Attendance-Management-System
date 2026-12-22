@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Clock3, RefreshCw, Search, UserRoundX, X } from "lucide-react";
+import {
+  Check,
+  Clock3,
+  RefreshCw,
+  Search,
+  UserRoundX,
+  X,
+  GraduationCap,
+  Building2,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import API from "../../services/api";
 
@@ -12,7 +21,9 @@ export default function RegistrationRequests() {
   const loadRequests = useCallback(async () => {
     try {
       setLoading(true);
+
       const response = await API.get("/admin/registration-requests");
+
       setRequests(response.data?.requests || []);
     } catch (error) {
       toast.error(
@@ -30,7 +41,14 @@ export default function RegistrationRequests() {
 
   const approve = async (student) => {
     const id = student._id;
-    if (!id) return;
+
+    if (!id || busyId) return;
+
+    const confirmed = window.confirm(
+      `Approve registration for ${student.name}?`
+    );
+
+    if (!confirmed) return;
 
     try {
       setBusyId(id);
@@ -39,49 +57,71 @@ export default function RegistrationRequests() {
         `/admin/registration-requests/${id}/approve`
       );
 
-      toast.success(response.data?.message || "Registration approved.");
+      toast.success(
+        response.data?.message || "Registration approved."
+      );
 
       setRequests((current) =>
         current.filter((item) => item._id !== id)
       );
     } catch (error) {
-      toast.error(error.response?.data?.message || "Approval failed.");
+      toast.error(
+        error.response?.data?.message || "Approval failed."
+      );
     } finally {
       setBusyId("");
     }
   };
 
   const reject = async (student) => {
-    const reason = window.prompt("Reason for rejection (optional):", "");
-    if (reason === null) return;
-
     const id = student._id;
+
+    if (!id || busyId) return;
+
+    const reason = window.prompt(
+      `Enter rejection reason for ${student.name} (optional):`,
+      ""
+    );
+
+    if (reason === null) return;
 
     try {
       setBusyId(id);
 
       const response = await API.patch(
         `/admin/registration-requests/${id}/reject`,
-        { reason: reason.trim() }
+        {
+          reason: reason.trim(),
+        }
       );
 
-      toast.success(response.data?.message || "Registration rejected.");
+      toast.success(
+        response.data?.message || "Registration rejected."
+      );
 
       setRequests((current) =>
         current.filter((item) => item._id !== id)
       );
     } catch (error) {
-      toast.error(error.response?.data?.message || "Rejection failed.");
+      toast.error(
+        error.response?.data?.message || "Rejection failed."
+      );
     } finally {
       setBusyId("");
     }
   };
 
-  const filtered = requests.filter((item) =>
-    [item.name, item.email, item.studentId].some((value) =>
-      value?.toLowerCase().includes(search.toLowerCase())
-    )
-  );
+  const filtered = requests.filter((item) => {
+    const value = search.toLowerCase();
+
+    return [
+      item.name,
+      item.email,
+      item.studentId,
+      item.academicYear,
+      item.department,
+    ].some((field) => field?.toLowerCase().includes(value));
+  });
 
   return (
     <div className="page-container">
@@ -89,7 +129,9 @@ export default function RegistrationRequests() {
         <div>
           <span className="page-eyebrow">ACCOUNT MANAGEMENT</span>
           <h1>Registration Requests</h1>
-          <p>Review and approve new student account registrations.</p>
+          <p>
+            Review student details and approve or reject new registrations.
+          </p>
         </div>
 
         <button
@@ -97,16 +139,31 @@ export default function RegistrationRequests() {
           onClick={loadRequests}
           disabled={loading}
         >
-          <RefreshCw size={17} /> Refresh
+          <RefreshCw size={17} />
+          Refresh
         </button>
       </div>
 
       <div className="stats-grid">
         <div className="stat-card">
-          <div className="stat-icon"><Clock3 size={22} /></div>
+          <div className="stat-icon">
+            <Clock3 size={22} />
+          </div>
+
           <div>
-            <span>Pending approvals</span>
+            <span>Pending Approvals</span>
             <h2>{requests.length}</h2>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon">
+            <GraduationCap size={22} />
+          </div>
+
+          <div>
+            <span>Filtered Requests</span>
+            <h2>{filtered.length}</h2>
           </div>
         </div>
       </div>
@@ -114,14 +171,15 @@ export default function RegistrationRequests() {
       <div className="content-card">
         <div className="card-toolbar">
           <div>
-            <h3>Pending student requests</h3>
+            <h3>Pending Student Requests</h3>
             <p>{filtered.length} requests found</p>
           </div>
 
           <div className="search-box">
             <Search size={17} />
+
             <input
-              placeholder="Search name, ID or email..."
+              placeholder="Search name, ID, department..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -140,6 +198,8 @@ export default function RegistrationRequests() {
                   <th>Student</th>
                   <th>Student ID</th>
                   <th>Email</th>
+                  <th>Academic Year</th>
+                  <th>Department</th>
                   <th>Submitted</th>
                   <th>Actions</th>
                 </tr>
@@ -152,37 +212,73 @@ export default function RegistrationRequests() {
                       <td>
                         <div className="user-cell">
                           <div className="user-avatar">
-                            {student.name?.charAt(0)?.toUpperCase() || "S"}
+                            {student.name
+                              ?.charAt(0)
+                              ?.toUpperCase() || "S"}
                           </div>
-                          <strong>{student.name}</strong>
+
+                          <strong>{student.name || "—"}</strong>
                         </div>
                       </td>
 
                       <td>{student.studentId || "—"}</td>
-                      <td>{student.email}</td>
+
+                      <td>{student.email || "—"}</td>
+
+                      <td>
+                        <span className="status-badge">
+                          {student.academicYear || "—"}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 6,
+                          }}
+                        >
+                          <Building2 size={15} />
+                          {student.department || "—"}
+                        </div>
+                      </td>
 
                       <td>
                         {student.createdAt
-                          ? new Date(student.createdAt).toLocaleDateString()
+                          ? new Date(
+                              student.createdAt
+                            ).toLocaleDateString("en-IN")
                           : "—"}
                       </td>
 
                       <td>
-                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <div
+                          style={{
+                            display: "flex",
+                            gap: 8,
+                            flexWrap: "wrap",
+                          }}
+                        >
                           <button
                             className="btn-primary btn-small"
-                            disabled={busyId === student._id}
+                            disabled={busyId === student._id || !!busyId}
                             onClick={() => approve(student)}
                           >
-                            <Check size={15} /> Approve
+                            <Check size={15} />
+
+                            {busyId === student._id
+                              ? "Please wait..."
+                              : "Approve"}
                           </button>
 
                           <button
                             className="btn-secondary btn-small"
-                            disabled={busyId === student._id}
+                            disabled={busyId === student._id || !!busyId}
                             onClick={() => reject(student)}
                           >
-                            <X size={15} /> Reject
+                            <X size={15} />
+                            Reject
                           </button>
                         </div>
                       </td>
@@ -190,8 +286,9 @@ export default function RegistrationRequests() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="5" className="empty-state">
+                    <td colSpan="7" className="empty-state">
                       <UserRoundX size={22} />
+
                       <div>
                         {search
                           ? "No matching requests."
