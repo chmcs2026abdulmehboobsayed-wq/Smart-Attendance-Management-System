@@ -7,10 +7,8 @@ import {
   AlertTriangle,
   RefreshCw,
   ArrowUpRight,
-  UserRound,
   BookOpen,
   BarChart3,
-  ClipboardCheck,
   ShieldCheck,
   Activity,
   UserCheck,
@@ -22,7 +20,7 @@ import API from "../../services/api";
 import "./AdminDashboard.css";
 
 const getArray = (response, key) => {
-  const data = response?.data;
+  const data = response?.data?.data ?? response?.data;
 
   if (Array.isArray(data)) return data;
   if (Array.isArray(data?.[key])) return data[key];
@@ -51,8 +49,11 @@ export default function AdminDashboard() {
 
   const loadDashboard = useCallback(async (isRefresh = false) => {
     try {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
 
       setError("");
 
@@ -70,26 +71,22 @@ export default function AdminDashboard() {
         throw new Error("Unable to load dashboard information.");
       }
 
-      setStudents(
-        results[0].status === "fulfilled"
-          ? getArray(results[0].value, "students")
-          : []
-      );
+      if (results[0].status === "fulfilled") {
+        setStudents(getArray(results[0].value, "students"));
+      }
 
-      setTeachers(
-        results[1].status === "fulfilled"
-          ? getArray(results[1].value, "teachers")
-          : []
-      );
+      if (results[1].status === "fulfilled") {
+        setTeachers(getArray(results[1].value, "teachers"));
+      }
 
-      setClasses(
-        results[2].status === "fulfilled"
-          ? getArray(results[2].value, "classes")
-          : []
-      );
+      if (results[2].status === "fulfilled") {
+        setClasses(getArray(results[2].value, "classes"));
+      }
 
-      if (failed.length) {
-        setError("Some information could not be loaded. Please refresh.");
+      if (failed.length > 0) {
+        setError(
+          "Some dashboard information could not be loaded. Please refresh."
+        );
       }
     } catch (err) {
       setError(
@@ -108,13 +105,13 @@ export default function AdminDashboard() {
   }, [loadDashboard]);
 
   const activeStudents = students.filter(
-    (item) => item.isActive !== false
+    (student) => student.isActive !== false
   ).length;
 
   const inactiveStudents = students.length - activeStudents;
 
   const activeTeachers = teachers.filter(
-    (item) => item.isActive !== false
+    (teacher) => teacher.isActive !== false
   ).length;
 
   const inactiveTeachers = teachers.length - activeTeachers;
@@ -239,7 +236,7 @@ export default function AdminDashboard() {
       </section>
 
       {error && (
-        <div className="admin-dashboard-error">
+        <div className="admin-dashboard-error" role="alert">
           <AlertTriangle size={18} />
           {error}
         </div>
@@ -268,6 +265,7 @@ export default function AdminDashboard() {
             >
               <div className="admin-stat-top">
                 <span>{stat.title}</span>
+
                 <div className="admin-stat-icon">
                   <Icon size={22} />
                 </div>
@@ -342,7 +340,9 @@ export default function AdminDashboard() {
 
             <span className="admin-overview-percentage">
               {students.length
-                ? Math.round((activeStudents / students.length) * 100)
+                ? Math.round(
+                    (activeStudents / students.length) * 100
+                  )
                 : 0}
               %
             </span>
@@ -360,7 +360,9 @@ export default function AdminDashboard() {
 
             <span className="admin-overview-percentage">
               {teachers.length
-                ? Math.round((activeTeachers / teachers.length) * 100)
+                ? Math.round(
+                    (activeTeachers / teachers.length) * 100
+                  )
                 : 0}
               %
             </span>
@@ -406,14 +408,17 @@ export default function AdminDashboard() {
             </thead>
 
             <tbody>
-              {students.slice(-5).reverse().map((student) => (
-                <tr key={student._id}>
+              {students.slice(-5).reverse().map((student, index) => (
+                <tr key={student._id || student.email || index}>
                   <td>
                     <div className="admin-user-cell">
                       <div className="admin-user-avatar">
                         {getInitials(student.name)}
                       </div>
-                      <strong>{student.name || "Unnamed Student"}</strong>
+
+                      <strong>
+                        {student.name || "Unnamed Student"}
+                      </strong>
                     </div>
                   </td>
 
@@ -473,14 +478,17 @@ export default function AdminDashboard() {
             </thead>
 
             <tbody>
-              {teachers.slice(-5).reverse().map((teacher) => (
-                <tr key={teacher._id}>
+              {teachers.slice(-5).reverse().map((teacher, index) => (
+                <tr key={teacher._id || teacher.email || index}>
                   <td>
                     <div className="admin-user-cell">
                       <div className="admin-user-avatar purple-avatar">
                         {getInitials(teacher.name)}
                       </div>
-                      <strong>{teacher.name || "Unnamed Teacher"}</strong>
+
+                      <strong>
+                        {teacher.name || "Unnamed Teacher"}
+                      </strong>
                     </div>
                   </td>
 

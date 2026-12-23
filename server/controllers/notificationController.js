@@ -36,19 +36,23 @@ const getNotifications = async (req, res) => {
             filter.type = req.query.type;
         }
 
-        const [notifications, total, unreadCount] = await Promise.all([
-            Notification.find(filter)
-                .sort({ createdAt: -1 })
-                .skip(skip)
-                .limit(limit),
+        const [notifications, total, unreadCount] =
+            await Promise.all([
+                Notification.find(filter)
+                    .sort({ createdAt: -1 })
+                    .skip(skip)
+                    .limit(limit)
+                    .lean()
+                    .maxTimeMS(10000),
 
-            Notification.countDocuments(filter),
+                Notification.countDocuments(filter)
+                    .maxTimeMS(10000),
 
-            Notification.countDocuments({
-                userId,
-                isRead: false
-            })
-        ]);
+                Notification.countDocuments({
+                    userId,
+                    isRead: false
+                }).maxTimeMS(10000)
+            ]);
 
         return res.status(200).json({
             success: true,
@@ -61,6 +65,8 @@ const getNotifications = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Get Notifications Error:", error);
+
         return res.status(500).json({
             success: false,
             message: "Unable to fetch notifications.",
@@ -89,7 +95,7 @@ const markAsRead = async (req, res) => {
                 $set: { isRead: true }
             },
             { new: true }
-        );
+        ).maxTimeMS(10000);
 
         if (!notification) {
             return res.status(404).json({
@@ -105,9 +111,11 @@ const markAsRead = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Mark Notification Read Error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to mark notification as read."
         });
     }
 };
@@ -124,7 +132,7 @@ const markAllAsRead = async (req, res) => {
             {
                 $set: { isRead: true }
             }
-        );
+        ).maxTimeMS(10000);
 
         return res.status(200).json({
             success: true,
@@ -133,9 +141,11 @@ const markAllAsRead = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Mark All Notifications Error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to update notifications."
         });
     }
 };
@@ -154,7 +164,7 @@ const deleteNotification = async (req, res) => {
         const notification = await Notification.findOneAndDelete({
             _id: req.params.id,
             userId: req.user._id
-        });
+        }).maxTimeMS(10000);
 
         if (!notification) {
             return res.status(404).json({
@@ -169,9 +179,11 @@ const deleteNotification = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Delete Notification Error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to delete notification."
         });
     }
 };

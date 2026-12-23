@@ -8,12 +8,14 @@ const sendNotification = async (
     type = "general",
     referenceId = null
 ) => {
-    try {
-        if (!userId || !title || !message) {
-            console.error("Notification requires userId, title and message.");
-            return null;
-        }
+    if (!userId || !title || !message) {
+        throw new Error(
+            "Notification requires userId, title and message."
+        );
+    }
 
+    try {
+        // Save notification in MongoDB
         const notification = await Notification.create({
             userId,
             title,
@@ -24,6 +26,7 @@ const sendNotification = async (
 
         const payload = notification.toObject();
 
+        // Send real-time notification to user's socket room
         if (io) {
             io.to(`user_${userId}`).emit(
                 "new_notification",
@@ -34,8 +37,12 @@ const sendNotification = async (
         return notification;
 
     } catch (error) {
-        console.error("Notification error:", error.message);
-        return null;
+        console.error(
+            `Notification failed for user ${userId}:`,
+            error.message
+        );
+
+        throw error;
     }
 };
 

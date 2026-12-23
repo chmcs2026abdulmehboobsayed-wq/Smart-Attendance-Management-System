@@ -63,6 +63,8 @@ const approveRegistration = async (req, res) => {
         }
 
         student.registrationStatus = "approved";
+        student.isActive = true;
+
         await student.save();
 
         return res.status(200).json({
@@ -73,7 +75,8 @@ const approveRegistration = async (req, res) => {
                 name: student.name,
                 email: student.email,
                 studentId: student.studentId,
-                registrationStatus: student.registrationStatus
+                registrationStatus: student.registrationStatus,
+                isActive: student.isActive
             }
         });
 
@@ -120,6 +123,8 @@ const rejectRegistration = async (req, res) => {
         }
 
         student.registrationStatus = "rejected";
+        student.isActive = false;
+
         await student.save();
 
         return res.status(200).json({
@@ -130,7 +135,8 @@ const rejectRegistration = async (req, res) => {
                 name: student.name,
                 email: student.email,
                 studentId: student.studentId,
-                registrationStatus: student.registrationStatus
+                registrationStatus: student.registrationStatus,
+                isActive: student.isActive
             }
         });
 

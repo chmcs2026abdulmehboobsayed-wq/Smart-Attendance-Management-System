@@ -45,8 +45,20 @@ const userSchema = new mongoose.Schema(
 
     academicYear: {
       type: String,
-      enum: ["FY", "SY", "TY", "FINAL", null],
       default: null,
+      validate: {
+        validator: function (value) {
+          if (value === null || value === undefined || value === "") {
+            return true;
+          }
+
+          return (
+            ["FY", "SY", "TY", "FINAL"].includes(value) ||
+            /^\d{4}-\d{4}$/.test(value)
+          );
+        },
+        message: "Invalid academic year: {VALUE}",
+      },
     },
 
     department: {

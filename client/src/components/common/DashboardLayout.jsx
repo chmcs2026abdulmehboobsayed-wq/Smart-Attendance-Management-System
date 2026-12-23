@@ -9,21 +9,21 @@ import {
   ClipboardCheck,
   BarChart3,
   Bell,
-  Search,
   Menu,
   X,
-  CalendarDays,
-  UserCheck,
-  Activity,
-  ShieldCheck,
   LogOut,
   Megaphone,
   History,
-  FileText,
-  UserCircle,
   Layers,
   ChevronRight,
+  ShieldCheck,
+  Activity,
+  CalendarDays,
+  UserCheck,
+  FileText,
   Radio,
+  UserCircle,
+  Search,
   Settings,
 } from "lucide-react";
 
@@ -35,29 +35,13 @@ const navigation = {
     { label: "Overview", path: "/admin", icon: LayoutDashboard },
     { label: "Teachers", path: "/admin/teachers", icon: Users },
     { label: "Students", path: "/admin/students", icon: GraduationCap },
-
-    {
-      label: "Registration Requests",
-      path: "/admin/registration-requests",
-      icon: UserCheck,
-    },
-
+    { label: "Registration Requests", path: "/admin/registration-requests", icon: UserCheck },
     { label: "Classes", path: "/admin/classes", icon: Layers },
     { label: "Subjects", path: "/admin/subjects", icon: BookOpen },
     { label: "Enrollment", path: "/admin/enrollments", icon: UserCheck },
-
-    {
-      label: "Class Analytics",
-      path: "/admin/class-analytics",
-      icon: BarChart3,
-    },
-
-    {
-      label: "Student Performance",
-      path: "/admin/student-performance",
-      icon: Activity,
-    },
-
+    { label: "Class Analytics", path: "/admin/class-analytics", icon: BarChart3 },
+    { label: "Student Performance", path: "/admin/student-performance", icon: Activity },
+    { label: "Attendance Calendar", path: "/admin/calendar", icon: CalendarDays },
     { label: "Reports", path: "/admin/reports", icon: ClipboardCheck },
     { label: "Export Center", path: "/admin/export-center", icon: FileText },
     { label: "Corrections", path: "/admin/corrections", icon: ClipboardCheck },
@@ -70,31 +54,10 @@ const navigation = {
     { label: "Overview", path: "/teacher", icon: LayoutDashboard },
     { label: "My Classes", path: "/teacher/classes", icon: Users },
     { label: "My Subjects", path: "/teacher/subjects", icon: BookOpen },
-
-    {
-      label: "Live Attendance",
-      path: "/teacher/attendance",
-      icon: UserCheck,
-    },
-
-    {
-      label: "Bulk Attendance",
-      path: "/teacher/bulk-attendance",
-      icon: ClipboardCheck,
-    },
-
-    {
-      label: "Attendance History",
-      path: "/teacher/history",
-      icon: History,
-    },
-
-    {
-      label: "Classroom Resources",
-      path: "/teacher/resources",
-      icon: FileText,
-    },
-
+    { label: "Live Attendance", path: "/teacher/attendance", icon: UserCheck },
+    { label: "Bulk Attendance", path: "/teacher/bulk-attendance", icon: ClipboardCheck },
+    { label: "Attendance History", path: "/teacher/history", icon: History },
+    { label: "Classroom Resources", path: "/teacher/resources", icon: FileText },
     { label: "Analytics", path: "/teacher/analytics", icon: BarChart3 },
     { label: "Corrections", path: "/teacher/corrections", icon: ClipboardCheck },
     { label: "Announcements", path: "/teacher/announcements", icon: Megaphone },
@@ -105,78 +68,18 @@ const navigation = {
     { label: "Overview", path: "/student", icon: LayoutDashboard },
     { label: "My Classes", path: "/student/classes", icon: Users },
     { label: "My Subjects", path: "/student/subjects", icon: BookOpen },
-
-    {
-      label: "Live Attendance",
-      path: "/student/live-attendance",
-      icon: Radio,
-    },
-
-    {
-      label: "My Attendance",
-      path: "/student/attendance",
-      icon: ClipboardCheck,
-    },
-
-    {
-      label: "Attendance History",
-      path: "/student/history",
-      icon: History,
-    },
-
-    {
-      label: "Corrections",
-      path: "/student/corrections",
-      icon: CalendarDays,
-    },
-
-    {
-      label: "Study Material",
-      path: "/student/materials",
-      icon: FileText,
-    },
-
-    {
-      label: "Announcements",
-      path: "/student/announcements",
-      icon: Megaphone,
-    },
-
-    {
-      label: "Analytics",
-      path: "/student/analytics",
-      icon: BarChart3,
-    },
-
-    {
-      label: "Attendance Calendar",
-      path: "/student/calendar",
-      icon: CalendarDays,
-    },
-
-    {
-      label: "Prediction",
-      path: "/student/prediction",
-      icon: Activity,
-    },
-
-    {
-      label: "Activity Timeline",
-      path: "/student/activity",
-      icon: History,
-    },
-
-    {
-      label: "Notifications",
-      path: "/student/notifications",
-      icon: Bell,
-    },
-
-    {
-      label: "My Profile",
-      path: "/student/profile",
-      icon: UserCircle,
-    },
+    { label: "Live Attendance", path: "/student/live-attendance", icon: Radio },
+    { label: "My Attendance", path: "/student/attendance", icon: ClipboardCheck },
+    { label: "Attendance History", path: "/student/history", icon: History },
+    { label: "Corrections", path: "/student/corrections", icon: CalendarDays },
+    { label: "Study Material", path: "/student/materials", icon: FileText },
+    { label: "Announcements", path: "/student/announcements", icon: Megaphone },
+    { label: "Analytics", path: "/student/analytics", icon: BarChart3 },
+    { label: "Attendance Calendar", path: "/student/calendar", icon: CalendarDays },
+    { label: "Prediction", path: "/student/prediction", icon: Activity },
+    { label: "Activity Timeline", path: "/student/activity", icon: History },
+    { label: "Notifications", path: "/student/notifications", icon: Bell },
+    { label: "My Profile", path: "/student/profile", icon: UserCircle },
   ],
 };
 
@@ -187,6 +90,8 @@ const roleLabels = {
 };
 
 const profilePaths = {
+  admin: "/admin/profile",
+  teacher: "/teacher/profile",
   student: "/student/profile",
 };
 
@@ -228,6 +133,8 @@ export default function DashboardLayout() {
   };
 
   const handleNavigation = (path) => {
+    if (!path) return;
+
     navigate(path);
     setSidebarOpen(false);
   };
@@ -243,7 +150,6 @@ export default function DashboardLayout() {
       )}
 
       <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
-        {/* BRAND */}
         <div className="sidebar-brand">
           <div className="brand-mark">
             <ShieldCheck size={25} />
@@ -263,7 +169,6 @@ export default function DashboardLayout() {
           </button>
         </div>
 
-        {/* USER */}
         <div className="sidebar-user">
           <div className="sidebar-avatar">{initials || "U"}</div>
 
@@ -279,7 +184,6 @@ export default function DashboardLayout() {
 
         <div className="sidebar-section-label">WORKSPACE</div>
 
-        {/* NAVIGATION */}
         <nav className="sidebar-nav">
           {filteredItems.length > 0 ? (
             filteredItems.map((item) => {
@@ -296,13 +200,8 @@ export default function DashboardLayout() {
                   }
                 >
                   <Icon size={18} />
-
                   <span>{item.label}</span>
-
-                  <ChevronRight
-                    size={15}
-                    className="sidebar-link-arrow"
-                  />
+                  <ChevronRight size={15} className="sidebar-link-arrow" />
                 </NavLink>
               );
             })
@@ -314,14 +213,17 @@ export default function DashboardLayout() {
           )}
         </nav>
 
-        {/* SIDEBAR FOOTER */}
         <div className="sidebar-bottom">
           <div className="sidebar-status">
             <span className="status-dot" />
             <span>System operational</span>
           </div>
 
-          <button className="sidebar-logout" onClick={handleLogout}>
+          <button
+            type="button"
+            className="sidebar-logout"
+            onClick={handleLogout}
+          >
             <LogOut size={18} />
             <span>Sign out</span>
           </button>
@@ -332,7 +234,6 @@ export default function DashboardLayout() {
         </div>
       </aside>
 
-      {/* MAIN CONTENT */}
       <main className="main-content">
         <header className="topbar">
           <div className="topbar-left">
@@ -351,7 +252,6 @@ export default function DashboardLayout() {
           </div>
 
           <div className="topbar-actions">
-            {/* NAVIGATION SEARCH */}
             <div className="topbar-search">
               <Search size={17} />
 
@@ -373,10 +273,8 @@ export default function DashboardLayout() {
               )}
             </div>
 
-            {/* NOTIFICATIONS */}
             <NotificationBell path={notificationPath} />
 
-            {/* PROFILE */}
             <div className="topbar-profile">
               <div className="topbar-avatar">{initials || "U"}</div>
 
@@ -385,16 +283,14 @@ export default function DashboardLayout() {
                 <span>{roleLabel}</span>
               </div>
 
-              {profilePaths[role] && (
-                <button
-                  className="profile-settings-button"
-                  title="My Profile"
-                  aria-label="Open profile"
-                  onClick={() => handleNavigation(profilePaths[role])}
-                >
-                  <Settings size={16} />
-                </button>
-              )}
+              <button
+                className="profile-settings-button"
+                title="My Profile"
+                aria-label="Open profile"
+                onClick={() => handleNavigation(profilePaths[role])}
+              >
+                <Settings size={16} />
+              </button>
             </div>
           </div>
         </header>

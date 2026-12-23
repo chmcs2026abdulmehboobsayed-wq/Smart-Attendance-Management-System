@@ -1,7 +1,10 @@
+const mongoose = require("mongoose");
+
 const AttendanceDispute = require("../models/AttendanceDispute");
 const AttendanceRecord = require("../models/AttendanceRecord");
 const AttendanceSession = require("../models/AttendanceSession");
 const Subject = require("../models/Subject");
+const TeacherAssignment = require("../models/TeacherAssignment");
 const AuditLog = require("../models/AuditLog");
 const sendNotification = require("../utils/notificationService");
 
@@ -14,6 +17,13 @@ const createDispute = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "All fields are required."
+            });
+        }
+
+        if (!mongoose.isValidObjectId(attendanceRecordId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid attendance record ID."
             });
         }
 
@@ -78,9 +88,11 @@ const createDispute = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Create dispute error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to submit attendance dispute."
         });
     }
 };
@@ -103,9 +115,11 @@ const getMyDisputes = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Get my disputes error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to load your disputes."
         });
     }
 };
@@ -114,14 +128,38 @@ const getMyDisputes = async (req, res) => {
 // TEACHER / ADMIN: GET DISPUTES
 const getDisputes = async (req, res) => {
     try {
-        let filter = {};
+        const filter = {};
 
+        // TEACHER: Only show disputes from assigned subjects.
         if (req.user.role === "teacher") {
-            const subjects = await Subject.find({
-                teacherId: req.user._id
+
+            // New assignment system
+            const assignments = await TeacherAssignment.find({
+                teacherId: req.user._id,
+                isActive: true
+            }).select("subjectId");
+
+            // Legacy assignment system
+            const legacySubjects = await Subject.find({
+                teacherId: req.user._id,
+                isActive: true
             }).select("_id");
 
-            const subjectIds = subjects.map(item => item._id);
+            // Combine both assignment sources
+            const subjectIds = [
+                ...new Set([
+                    ...assignments.map(item => String(item.subjectId)),
+                    ...legacySubjects.map(item => String(item._id))
+                ])
+            ];
+
+            if (subjectIds.length === 0) {
+                return res.status(200).json({
+                    success: true,
+                    count: 0,
+                    disputes: []
+                });
+            }
 
             const sessions = await AttendanceSession.find({
                 subjectId: { $in: subjectIds }
@@ -129,12 +167,22 @@ const getDisputes = async (req, res) => {
 
             const sessionIds = sessions.map(item => item._id);
 
+            if (sessionIds.length === 0) {
+                return res.status(200).json({
+                    success: true,
+                    count: 0,
+                    disputes: []
+                });
+            }
+
             const records = await AttendanceRecord.find({
                 sessionId: { $in: sessionIds }
             }).select("_id");
 
+            const recordIds = records.map(item => item._id);
+
             filter.attendanceRecordId = {
-                $in: records.map(item => item._id)
+                $in: recordIds
             };
         }
 
@@ -162,9 +210,11 @@ const getDisputes = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Get disputes error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to load attendance disputes."
         });
     }
 };
@@ -175,6 +225,13 @@ const reviewDispute = async (req, res) => {
     try {
         const { disputeId } = req.params;
         const { decision, reviewerNote } = req.body;
+
+        if (!mongoose.isValidObjectId(disputeId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid dispute ID."
+            });
+        }
 
         if (!["approved", "rejected"].includes(decision)) {
             return res.status(400).json({
@@ -229,9 +286,10 @@ const reviewDispute = async (req, res) => {
             });
         }
 
+        // Teacher can review only their own session disputes.
         if (
             req.user.role === "teacher" &&
-            session.teacherId.toString() !== req.user._id.toString()
+            String(session.teacherId) !== String(req.user._id)
         ) {
             return res.status(403).json({
                 success: false,
@@ -259,7 +317,7 @@ const reviewDispute = async (req, res) => {
             details: reviewerNote || `Dispute ${decision}.`
         });
 
-        // Send notification to the student
+        // Send notification to the student.
         try {
             const io = req.app.get("io");
 
@@ -281,6 +339,7 @@ const reviewDispute = async (req, res) => {
                     dispute._id
                 );
             }
+
         } catch (notificationError) {
             console.error(
                 "Correction notification error:",
@@ -295,9 +354,11 @@ const reviewDispute = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Review dispute error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to review attendance dispute."
         });
     }
 };
@@ -318,9 +379,11 @@ const getAuditHistory = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Get audit history error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Unable to load audit history."
         });
     }
 };

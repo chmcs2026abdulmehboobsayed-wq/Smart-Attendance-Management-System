@@ -1,8 +1,10 @@
 import axios from "axios";
 
 const API = axios.create({
-  baseURL: "/api",
-  timeout: 30000,
+  baseURL: import.meta.env.VITE_API_URL
+    ? `${import.meta.env.VITE_API_URL.replace(/\/$/, "")}/`
+    : "/api",
+  timeout: 15000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -27,7 +29,6 @@ API.interceptors.request.use((config) => {
     delete config.headers.Authorization;
   }
 
-  // FormData must use the browser-generated multipart boundary.
   if (typeof FormData !== "undefined" && config.data instanceof FormData) {
     if (typeof config.headers.delete === "function") {
       config.headers.delete("Content-Type");

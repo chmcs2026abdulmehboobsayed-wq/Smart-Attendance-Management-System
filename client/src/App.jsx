@@ -34,6 +34,7 @@ import ClassAnalytics from "./pages/admin/ClassAnalytics";
 import StudentPerformance from "./pages/admin/StudentPerformance";
 import ExportCenter from "./pages/admin/ExportCenter";
 import RegistrationRequests from "./pages/admin/RegistrationRequests";
+import AdminAttendanceCalendar from "./pages/admin/AdminAttendanceCalendar";
 
 // Teacher
 import TeacherLogin from "./pages/teacher/TeacherLogin";
@@ -125,7 +126,17 @@ export default function App() {
               element={<StudentEnrollment />}
             />
 
-            <Route path="/admin/reports" element={<AttendanceReports />} />
+            <Route
+              path="/admin/reports"
+              element={<AttendanceReports />}
+            />
+
+            {/* ADMIN ATTENDANCE CALENDAR */}
+            <Route
+              path="/admin/calendar"
+              element={<AdminAttendanceCalendar />}
+            />
+
             <Route path="/admin/audit" element={<AuditHistory />} />
             <Route path="/admin/audit-history" element={<AuditHistory />} />
 
@@ -139,8 +150,16 @@ export default function App() {
               element={<Announcements />}
             />
 
-            <Route path="/admin/corrections" element={<CorrectionReview />} />
-            <Route path="/admin/notifications" element={<Notifications />} />
+            <Route
+              path="/admin/corrections"
+              element={<CorrectionReview />}
+            />
+
+            <Route
+              path="/admin/notifications"
+              element={<Notifications />}
+            />
+
             <Route path="/admin/profile" element={<Profile />} />
           </Route>
         </Route>
@@ -151,15 +170,25 @@ export default function App() {
             <Route path="/teacher" element={<TeacherDashboard />} />
             <Route path="/teacher/dashboard" element={<TeacherDashboard />} />
 
-            <Route path="/teacher/analytics" element={<TeacherAnalytics />} />
-            <Route path="/teacher/classes" element={<TeacherClasses />} />
+            <Route
+              path="/teacher/analytics"
+              element={<TeacherAnalytics />}
+            />
+
+            <Route
+              path="/teacher/classes"
+              element={<TeacherClasses />}
+            />
 
             <Route
               path="/teacher/classes/:classId/students"
               element={<ClassStudents />}
             />
 
-            <Route path="/teacher/subjects" element={<TeacherSubjects />} />
+            <Route
+              path="/teacher/subjects"
+              element={<TeacherSubjects />}
+            />
 
             <Route
               path="/teacher/subjects/:subjectId"
@@ -171,7 +200,10 @@ export default function App() {
               element={<BulkAttendance />}
             />
 
-            <Route path="/teacher/attendance" element={<LiveAttendance />} />
+            <Route
+              path="/teacher/attendance"
+              element={<LiveAttendance />}
+            />
 
             <Route
               path="/teacher/history"
@@ -208,8 +240,15 @@ export default function App() {
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/dashboard" element={<StudentDashboard />} />
 
-            <Route path="/student/classes" element={<StudentClasses />} />
-            <Route path="/student/subjects" element={<StudentSubjects />} />
+            <Route
+              path="/student/classes"
+              element={<StudentClasses />}
+            />
+
+            <Route
+              path="/student/subjects"
+              element={<StudentSubjects />}
+            />
 
             <Route
               path="/student/subjects/:subjectId"
@@ -221,7 +260,10 @@ export default function App() {
               element={<LiveStudentAttendance />}
             />
 
-            <Route path="/student/attendance" element={<MyAttendance />} />
+            <Route
+              path="/student/attendance"
+              element={<MyAttendance />}
+            />
 
             <Route
               path="/student/analytics"

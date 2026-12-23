@@ -6,44 +6,89 @@ import {
   GraduationCap,
   RefreshCw,
   TrendingUp,
+  AlertCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
+
 import API from "../../services/api";
+
+const getResponseData = (response) =>
+  response?.data?.data ?? response?.data ?? {};
 
 export default function StudentDashboard() {
   const [dashboard, setDashboard] = useState({});
   const [attendanceRecords, setAttendanceRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadDashboard = useCallback(async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+
+    setError("");
 
     try {
-      const [dashboardResponse, attendanceResponse] = await Promise.all([
+      const results = await Promise.allSettled([
         API.get("/student/dashboard"),
         API.get("/attendance/my-attendance"),
       ]);
 
-      const dashboardData =
-        dashboardResponse.data?.dashboard ||
-        dashboardResponse.data?.data?.dashboard ||
-        {};
+      const dashboardResult = results[0];
+      const attendanceResult = results[1];
 
-      const attendanceData =
-        attendanceResponse.data?.attendance ||
-        attendanceResponse.data?.data?.attendance ||
-        [];
+      if (
+        dashboardResult.status === "rejected" &&
+        attendanceResult.status === "rejected"
+      ) {
+        throw new Error("Unable to load dashboard information.");
+      }
 
-      setDashboard(dashboardData);
-      setAttendanceRecords(
-        Array.isArray(attendanceData) ? attendanceData : []
-      );
-    } catch (error) {
-      toast.error(
-        error.response?.data?.message || "Unable to load dashboard"
-      );
+      if (dashboardResult.status === "fulfilled") {
+        const data = getResponseData(dashboardResult.value);
+
+        const dashboardData =
+          data.dashboard || data.data?.dashboard || {};
+
+        setDashboard(dashboardData);
+      }
+
+      if (attendanceResult.status === "fulfilled") {
+        const data = getResponseData(attendanceResult.value);
+
+        const attendanceData =
+          data.attendance ||
+          data.data?.attendance ||
+          [];
+
+        setAttendanceRecords(
+          Array.isArray(attendanceData) ? attendanceData : []
+        );
+      }
+
+      if (
+        dashboardResult.status === "rejected" ||
+        attendanceResult.status === "rejected"
+      ) {
+        setError(
+          "Some dashboard information could not be loaded. Please refresh."
+        );
+      }
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Unable to load dashboard.";
+
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
@@ -117,18 +162,30 @@ export default function StudentDashboard() {
 
         <button
           className="btn-secondary"
-          onClick={loadDashboard}
-          disabled={loading}
+          onClick={() => loadDashboard(true)}
+          disabled={refreshing || loading}
         >
-          <RefreshCw size={16} />
-          Refresh
+          <RefreshCw
+            size={16}
+            className={refreshing ? "admin-refresh-spin" : ""}
+          />
+          {refreshing ? "Refreshing..." : "Refresh"}
         </button>
       </div>
+
+      {error && (
+        <div className="dashboard-error" role="alert">
+          <AlertCircle size={18} />
+          <span>{error}</span>
+        </div>
+      )}
 
       <div className="dashboard-welcome">
         <div>
           <span className="page-eyebrow">WELCOME BACK</span>
+
           <h2>{student.name || "Student"}</h2>
+
           <p>
             Manage your classes, subjects and attendance from your
             Sentinel student portal.
@@ -152,7 +209,9 @@ export default function StudentDashboard() {
 
               <div>
                 <span>{item.title}</span>
+
                 <h2>{loading ? "—" : item.value}</h2>
+
                 <small>{item.description}</small>
               </div>
             </div>
@@ -177,6 +236,7 @@ export default function StudentDashboard() {
                 <strong>
                   {loading ? "—" : `${attendancePercentage}%`}
                 </strong>
+
                 <span>Present</span>
               </div>
             </div>
@@ -255,27 +315,40 @@ export default function StudentDashboard() {
             <h2>My Subjects</h2>
             <p>Subjects available in your enrolled classes.</p>
           </div>
+
           <BookOpen size={22} />
         </div>
 
         {loading ? (
-          <div className="loading-state">Loading subjects...</div>
+          <div className="loading-state">
+            Loading subjects...
+          </div>
         ) : subjects.length === 0 ? (
           <div className="empty-state">
             <BookOpen size={30} />
+
             <h3>No subjects available</h3>
-            <p>Subjects will appear here once they are assigned to your class.</p>
+
+            <p>
+              Subjects will appear here once they are assigned
+              to your class.
+            </p>
           </div>
         ) : (
           <div className="entity-grid">
-            {subjects.map((subject) => (
-              <div className="entity-card" key={subject._id}>
+            {subjects.map((subject, index) => (
+              <div
+                className="entity-card"
+                key={subject._id || subject.code || index}
+              >
                 <div className="entity-icon">
                   <BookOpen size={22} />
                 </div>
 
                 <h3>{subject.name}</h3>
+
                 <p>{subject.code || "No code"}</p>
+
                 <small>
                   Faculty: {subject.teacherId?.name || "Not assigned"}
                 </small>

@@ -5,18 +5,20 @@ let socket = null;
 
 const getSocketURL = () => {
     if (import.meta.env.VITE_SOCKET_URL) {
-        return import.meta.env.VITE_SOCKET_URL;
+        return import.meta.env.VITE_SOCKET_URL.replace(/\/$/, "");
     }
 
     if (import.meta.env.VITE_API_URL) {
-        return import.meta.env.VITE_API_URL.replace(/\/api\/?$/, "");
+        return import.meta.env.VITE_API_URL.replace(/\/api\/?$/, "").replace(/\/$/, "");
     }
 
     if (typeof window !== "undefined") {
-        const protocol =
-            window.location.protocol === "https:" ? "https:" : "http:";
+        if (window.location.hostname === "localhost" ||
+            window.location.hostname === "127.0.0.1") {
+            return "http://localhost:5000";
+        }
 
-        return `${protocol}//${window.location.hostname}:5000`;
+        return window.location.origin;
     }
 
     return "http://localhost:5000";
@@ -27,7 +29,6 @@ export const connectSocket = () => {
 
     if (!token) return null;
 
-    // Reuse existing socket connection or connection attempt.
     if (socket) {
         if (socket.auth?.token === token) {
             return socket;
